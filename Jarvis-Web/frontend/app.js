@@ -455,13 +455,11 @@ async function fetchCaptureStatus() {
     $('capture-status-progress').textContent=progress?`${data.captured_today} / ${data.planned_today} taken`:'—';
     $('capture-status-meter').hidden=!progress||data.planned_today===0;if(progress){$('capture-status-meter').max=data.planned_today;$('capture-status-meter').value=data.captured_today;}
     $('capture-status-processed').textContent=progress?`${data.processed_today} analyzed${data.missed_today?` · ${data.missed_today} missed`:''}${data.other_pictures_today?` · ${data.other_pictures_today} other photos`:''}`:'';
-    $('capture-status-window').textContent=data.window_start?`${captureStatusTime(data.window_start,zone)}–${captureStatusTime(data.window_end,zone)} · ${zone.replaceAll('_',' ')} · ${data.schedule_days||'Every day'}`:data.planned_today===0?`No photographs on weekends · ${zone.replaceAll('_',' ')}`:'Schedule unavailable';
-    $('capture-status-checked').textContent='Checked '+captureStatusTime(data.checked_at,zone);
   }catch{
     panel.textContent='Status unavailable';panel.dataset.state='unavailable';
     $('capture-status-message').textContent='Capture status could not be checked. Retrying automatically.';
     for(const id of ['last','analysis','next','progress'])$('capture-status-'+id).textContent='—';
-    $('capture-status-processed').textContent='';$('capture-status-meter').hidden=true;$('capture-status-window').textContent='Schedule unavailable';$('capture-status-checked').textContent='Connection lost';
+    $('capture-status-processed').textContent='';$('capture-status-meter').hidden=true;
   }
 }
 

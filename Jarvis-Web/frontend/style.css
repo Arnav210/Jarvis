@@ -323,7 +323,7 @@ dialog {border-radius:4px;box-shadow:0 0 50px #6ee6ff14}dialog img {border-radiu
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
 @media(prefers-reduced-motion:no-preference) {button,a {transition:background .15s,border-color .15s,color .15s}}
 
-/* Occupancy range and observation areas. Fill never spans missing samples. */
+/* Occupancy ranges and individual saved observations. Gaps stay blank. */
 .chart-range-toolbar {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 26px 18px;flex-wrap:wrap}
 .graph-range-switch {display:inline-flex;gap:3px;padding:3px;background:#05101a;border:1px solid var(--line);border-radius:3px}
 .graph-range-switch button {min-height:36px;padding:8px 12px;border:1px solid transparent;border-radius:1px;background:transparent;color:var(--muted);font:11px var(--mono)}
@@ -576,7 +576,237 @@ dialog {border: 1px solid #40546c; border-radius: var(--radius); box-shadow: 0 2
 .chart-bar-key {display:inline-block;width:8px;height:12px;background:var(--accent)}
 .chart-zero-key {display:inline-block;width:12px;height:2px;background:var(--accent);margin-left:8px}
 
+/* Elevation describes interaction; section headings support the content. */
+:root {
+  --depth-low: 0 1px 2px #0005, inset 0 1px 0 #ffffff0d;
+  --depth-raised: 0 3px 8px #0005, inset 0 1px 0 #ffffff12;
+  --depth-inset: inset 0 2px 4px #0006;
+  --depth-dialog: 0 24px 64px #000a, 0 8px 24px #0006;
+  --section-title: #becbdd;
+}
+.panel-heading h2,#captures-title {
+  color: var(--section-title);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.capture-status-heading h2 {color: var(--section-title); font-size: 16px; font-weight: 500; letter-spacing: 0}
+.gallery-heading h3,.object-inspector-heading h3,.selected-changes h3,.mask-controls legend {
+  color: var(--section-title);
+  font-size: 14px;
+  font-weight: 500;
+}
+.panel-heading .eyebrow,.capture-status-heading .eyebrow,.section-heading .eyebrow {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .6px;
+  color: #91a4bb;
+  margin-bottom: 6px;
+}
+/* Ordinary content stays on the page; controls have a shallow raised surface. */
+.button:not(:disabled),.frame-navigation button:not(:disabled) {box-shadow: var(--depth-low)}
+.button:hover:not(:disabled),.frame-navigation button:hover:not(:disabled) {box-shadow: var(--depth-raised)}
+.button:active:not(:disabled),.frame-navigation button:active:not(:disabled) {box-shadow: var(--depth-inset); background: #142334; transform: translateY(1px)}
+.text-button,.button:disabled,.frame-navigation button:disabled {box-shadow: none}
+.text-button:active:not(:disabled) {background: #17283a}
+.day-controls input {box-shadow: var(--depth-inset)}
+.view-switch,.graph-range-switch {background: #09121d; box-shadow: var(--depth-inset)}
+.view-switch button[aria-pressed=true],.graph-range-switch button[aria-pressed=true] {
+  background: #284357;
+  box-shadow: var(--depth-low), inset 0 -2px var(--accent);
+}
+.view-switch button:active:not(:disabled),.graph-range-switch button:active:not(:disabled) {box-shadow: var(--depth-inset)}
+.capture-card:hover:not(:disabled) {box-shadow: var(--depth-low)}
+.capture-card[aria-pressed=true],.capture-card[aria-pressed=true]:hover {background: #20394d; box-shadow: var(--depth-raised); border-left-color: var(--accent)}
+.capture-card:active:not(:disabled) {box-shadow: var(--depth-inset)}
+.mask-category:has(input:checked),.detection-choice[aria-pressed=true] {box-shadow: var(--depth-inset), inset 0 -2px var(--accent)}
+.detection-choice:active:not(:disabled) {box-shadow: var(--depth-inset)}
+dialog {background: #162537; border-color: #506780; box-shadow: var(--depth-dialog)}
+dialog::backdrop {background: #03070edb}
+.dialog-bar h2 {color: var(--text)}
+@media(prefers-reduced-motion:no-preference) {
+  .button,.frame-navigation button,.capture-card,.view-switch button,.graph-range-switch button {transition: background .15s, color .15s, box-shadow .15s}
+}
+
+/* Action hierarchy: capture browsing leads; utility actions stay quiet. */
+.gallery-day-controls .button:not(:disabled),.frame-navigation button:not(:disabled) {
+  background: #25465c;
+  color: #dcf4fa;
+  box-shadow: var(--depth-low);
+}
+.gallery-day-controls .button:hover:not(:disabled),.frame-navigation button:hover:not(:disabled) {
+  background: #30596f;
+  box-shadow: var(--depth-raised);
+}
+.gallery-day-controls .button:active:not(:disabled),.frame-navigation button:active:not(:disabled) {
+  background: #193547;
+  box-shadow: var(--depth-inset);
+}
+.capture-card .capture-info strong {font-size: 15px}
+.capture-card:hover:not(:disabled) {background: #20364a}
+.capture-card[aria-pressed=true],.capture-card[aria-pressed=true]:hover {background: #254256; border-left-color: var(--accent)}
+#latest-btn[aria-pressed=true] {color: #b9eaf5}
+#refresh-btn,#expand-btn,#masks-all,#masks-none {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  font-weight: 400;
+}
+#refresh-btn:hover:not(:disabled),#expand-btn:hover:not(:disabled),#masks-all:hover:not(:disabled),#masks-none:hover:not(:disabled) {
+  color: var(--text);
+  background: #ffffff06;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#refresh-btn:active:not(:disabled),#expand-btn:active:not(:disabled),#masks-all:active:not(:disabled),#masks-none:active:not(:disabled) {
+  background: #17283a;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Slate surfaces carry structure. Teal identifies data and active choices. */
+:root {
+  --bg: #11151c;
+  --panel: #1b222c;
+  --surface-subtle: #171d26;
+  --raised: #29333f;
+  --surface-hover: #333f4d;
+  --surface-inset: #10161d;
+  --line: #394553;
+  --text: #eef2f5;
+  --muted: #acb7c5;
+  --section-title: #c3ccd6;
+  --accent: #4ed1bd;
+  --accent-text: #a2eddf;
+  --accent-surface: #1c3c36;
+  --accent-selected: #254a42;
+  --accent-control: #286356;
+  --accent-hover: #337b6b;
+  --warning: #f1c879;
+  --warning-surface: #352b1c;
+  --error: #ff9d9d;
+  --error-surface: #3a2024;
+  --missing: var(--warning);
+  --added: var(--accent-text);
+  --returned: var(--accent-text);
+  --people: var(--text);
+}
+.topbar {background: var(--bg); border-bottom-color: var(--line)}
+.brand small {color: var(--muted)}
+.brand-mark {color: var(--accent); background: #232c37; border-color: #526070}
+.topbar nav a:hover {background: var(--raised)}
+.topbar nav .nav-active {color: var(--text)}
+.dot {background: var(--warning)}
+.dot.online {background: var(--accent)}
+.primary-stat {background: #1c332f}
+.primary-stat>span {color: #c0d9d2}
+.primary-stat strong {color: var(--accent-text)}
+.panel {background: var(--panel)}
+.capture-status-panel,.gallery-panel {background: var(--surface-subtle)}
+.panel-heading .eyebrow,.capture-status-heading .eyebrow,.section-heading .eyebrow {color: #94a3b5}
+button {background: var(--raised)}
+button:hover:not(:disabled) {background: var(--surface-hover); color: var(--text)}
+.button,.button.quiet,.frame-navigation button {background: var(--raised)}
+.button:active:not(:disabled),.frame-navigation button:active:not(:disabled) {background: var(--surface-inset)}
+.text-button {background: transparent; color: var(--accent-text)}
+.text-button:active:not(:disabled) {background: var(--raised)}
+.day-controls input {background: var(--surface-inset); border-color: #526070}
+.view-switch,.graph-range-switch {background: var(--surface-inset)}
+.view-switch button[aria-pressed=true],.graph-range-switch button[aria-pressed=true] {background: var(--accent-selected); color: var(--accent-text)}
+.gallery-day-controls .button:not(:disabled),.frame-navigation button:not(:disabled) {background: var(--accent-control); color: #d6faf3}
+.gallery-day-controls .button:hover:not(:disabled),.frame-navigation button:hover:not(:disabled) {background: var(--accent-hover)}
+.gallery-day-controls .button:active:not(:disabled),.frame-navigation button:active:not(:disabled) {background: var(--accent-surface)}
+.capture-card {background: transparent}
+.capture-card:hover:not(:disabled) {background: var(--raised)}
+.capture-card[aria-pressed=true],.capture-card[aria-pressed=true]:hover {background: var(--accent-surface); border-left-color: var(--accent)}
+.capture-card img {background: var(--surface-inset)}
+.capture-info .new-tag {color: var(--muted)}
+.capture-summary.has-changes {color: var(--accent-text)}
+#latest-btn[aria-pressed=true] {color: var(--accent-text)}
+.mask-category,.detection-choice {background: var(--raised)}
+.mask-category:has(input:checked),.detection-choice[aria-pressed=true] {background: var(--accent-surface)}
+.detection-choice:hover:not(:disabled) {background: var(--surface-hover)}
+.chart-grid {stroke: var(--line)}
+.chart-readout {background: var(--raised)}
+.chart-warning {color: var(--warning)}
+.occupancy-bar {fill-opacity: .85}
+.occupancy-bar.zero {fill-opacity: 1}
+.stale {color: var(--warning)!important}
+.capture-status-pill {color: var(--text); border-left-color: #667587; background: transparent}
+.capture-status-pill[data-state=outside_hours],.capture-status-pill[data-state=paused] {color: var(--warning); background: var(--warning-surface); border-left-color: var(--warning)}
+.capture-status-pill[data-state=waiting],.capture-status-pill[data-state=processing],.capture-status-pill[data-state=capturing] {color: var(--accent-text); background: var(--accent-surface); border-left-color: var(--accent)}
+.capture-status-pill[data-state=problem],.capture-status-pill[data-state=unavailable] {color: var(--error); background: var(--error-surface); border-left-color: var(--error)}
+.notice {color: var(--warning); background: var(--warning-surface); border-color: #77603c}
+.change-line {color: var(--added); background: #4ed1bd08}
+.change-line.missing {color: var(--warning); border-left-color: var(--warning); background: #f1c87908}
+.change-line.people {color: var(--text); border-left-color: var(--accent)}
+.image-wrapper {background: #0b1016}
+.frame-label {background: #11151cf2; color: var(--text)}
+.empty-icon {background: var(--raised); color: var(--muted)}
+.object-inspector,.mask-controls,.selected-changes,.viewer-toolbar,.capture-status-footer,.page-footer {border-color: var(--line)}
+.capture-list,.selected-changes>div,.chart-scroll {scrollbar-color: #667587 transparent}
+dialog {background: #232c37; border-color: #526070}
+dialog::backdrop {background: #070a10db}
+dialog img {background: #0b1016}
+#refresh-btn,#expand-btn,#masks-all,#masks-none {background: transparent; color: var(--muted)}
+#refresh-btn:hover:not(:disabled),#expand-btn:hover:not(:disabled),#masks-all:hover:not(:disabled),#masks-none:hover:not(:disabled) {background: #ffffff06; color: var(--text)}
+#refresh-btn:active:not(:disabled),#expand-btn:active:not(:disabled),#masks-all:active:not(:disabled),#masks-none:active:not(:disabled) {background: var(--raised)}
 
 /* Graph activation brings the selected photo into view and keyboard focus. */
 #capture-viewer {scroll-margin-top:16px}
 #capture-viewer:focus-visible {outline:2px solid var(--accent);outline-offset:4px}
+
+/* Keep the remaining observation-table action aligned after removing its legend. */
+.chart-footer {justify-content:flex-end;padding-bottom:var(--space-4)}
+
+/* Rebalance the dashboard after removing its supporting copy and legend. */
+main {padding-top:32px;gap:24px}
+.page-heading {padding:0;gap:24px;min-height:48px}
+.page-heading>div:first-child {flex:1;min-width:0;padding-right:0}
+.page-heading h1 {margin:0}
+.page-heading>.heading-note {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  column-gap:16px;row-gap:2px;max-width:none;min-width:0;
+  margin:0;padding:0;text-align:right;font-size:12px;flex-basis:auto;
+}
+.heading-connection-label {grid-column:1;font-size:11px;line-height:1.5;color:var(--muted)}
+.heading-note p {grid-column:1;margin:0;font-size:12px;line-height:1.6}
+.heading-note #refresh-btn {grid-column:2;grid-row:1/3}
+.stat {padding:20px 24px}
+#capture-status {align-self:start}
+.capture-status-grid>div:last-child small:empty {display:none}
+.chart-bottom {
+  display:flex;align-items:center;gap:20px;padding:12px 24px;
+  border-top:1px solid var(--line);margin-top:8px;
+}
+.chart-bottom .chart-readout {flex:1;min-width:0;min-height:0;margin:0;padding:0;background:transparent;border:0}
+.chart-bottom .chart-footer {flex:none;padding:0;gap:0;justify-content:flex-end}
+@media(min-width:801px) and (max-width:1100px) {
+  main {grid-template-columns:minmax(0,1fr)}
+  #occupancy {grid-column:1;grid-row:3}
+  #capture-status {grid-column:1;grid-row:4}
+  .capture-status-heading {flex-direction:row;align-items:center;justify-content:space-between}
+  .capture-status-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+}
+@media(max-width:800px) {
+  .page-heading {display:flex;flex-wrap:wrap;gap:12px;padding:0}
+  .page-heading>div:first-child {flex-basis:100%}
+  .page-heading>.heading-note {flex-basis:100%;text-align:left;margin:0}
+}
+@media(max-width:640px) {
+  .chart-bottom {flex-direction:column;align-items:stretch;gap:4px;padding:12px 20px}
+  .chart-bottom .chart-footer {align-self:flex-end}
+}
+@media(max-width:480px) {
+  main {padding-top:20px;gap:20px}
+  .stat {padding:16px;gap:4px}
+  .page-heading h1 {font-size:30px}
+}
+@media(max-width:800px) {
+  .page-heading>.heading-note {width:100%}
+}
+@media(min-width:801px) and (max-width:900px) {
+  .capture-status-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

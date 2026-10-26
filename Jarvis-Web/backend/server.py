@@ -190,8 +190,7 @@ def filtered_overlay(run_id: str, categories: list[str] | None = Query(None)):
             outlines.append((mask, color))
             box = mask.getbbox()
             if box is not None:
-                score = detection.get("score")
-                label = detection["prompt"] + (f" {score:.2f}" if isinstance(score, (int, float)) else "")
+                label = detection["prompt"]
                 annotations.append((box, label, color))
         canvas = draw_mask_contours(canvas, outlines)
         draw = ImageDraw.Draw(canvas)
@@ -686,9 +685,9 @@ def highlight_detection(run_id: str, detection_id: int):
         with Image.open(original) as image:
             original_image = image.convert('RGB')
         dimmed = Image.blend(original_image, Image.new('RGB', size, (0, 0, 0)), .63)
-        tinted = Image.blend(original_image, Image.new('RGB', size, (199, 180, 139)), .30)
+        tinted = Image.blend(original_image, Image.new('RGB', size, (199, 180, 139)), .10)
         canvas = Image.composite(tinted, dimmed, mask)
-        canvas = draw_mask_contours(canvas, [(mask, (235, 216, 174))], width=2)
+        canvas = draw_mask_contours(canvas, [(mask, (235, 216, 174))], width=1)
         draw = ImageDraw.Draw(canvas)
         label = f"{detection['category']} {detection['number']}"
         box = mask.getbbox()

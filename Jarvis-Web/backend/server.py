@@ -9,12 +9,14 @@ import math
 import os
 import re
 import subprocess
+from urllib.request import urlopen
 import time as clock_time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
 from face_privacy import FacePrivacy, PrivacyUnavailable
@@ -85,6 +87,71 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 @app.get("/")
 def read_root():
     return FileResponse(FRONTEND_DIR / "index.html")
+
+
+# Live video reuses the existing loopback feed. It never opens hardware or records.
+LIVE_FEED_URL = 'http://127.0.0.1:8766/stream.mjpg'
+MAX_LIVE_FRAME_BYTES = 12 * 1024 * 1024
+
+
+def live_frames(upstream, now=None):
+    """Forward native JPEG frames at up to five fps without re-encoding."""
+    timer = now or clock_time.monotonic
+    buffer = bytearray()
+    last_sent = None
+    try:
+        while chunk := upstream.read1(65536):
+            buffer.extend(chunk)
+            while True:
+                start = buffer.find(b'\xff\xd8')
+                if start < 0:
+                    buffer[:] = buffer[-1:]
+                    break
+                if start:
+                    del buffer[:start]
+                end = buffer.find(b'\xff\xd9', 2)
+                if end < 0:
+                    if len(buffer) > MAX_LIVE_FRAME_BYTES:
+                        return
+                    break
+                if end + 2 > MAX_LIVE_FRAME_BYTES:
+                    return
+                image = bytes(buffer[:end + 2])
+                del buffer[:end + 2]
+                timestamp = timer()
+                if last_sent is not None and timestamp - last_sent < .2:
+                    continue
+                last_sent = timestamp
+                yield (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
+                       str(len(image)).encode() + b'\r\n\r\n' + image + b'\r\n')
+    except (OSError, ValueError):
+        return
+    finally:
+        upstream.close()
+
+
+@app.get('/api/live/stream.mjpg')
+def live_video():
+    # Do not introduce a live-video bypass if stored-image face privacy is enabled.
+    if FACE_BLUR_ENABLED:
+        raise HTTPException(503, 'Live viewing is unavailable while face privacy is enabled.',
+                            headers={'Cache-Control': 'private, no-store'})
+    try:
+        upstream = urlopen(LIVE_FEED_URL, timeout=8)
+    except OSError as error:
+        raise HTTPException(503, 'The camera feed is unavailable. Try again later.',
+                            headers={'Cache-Control': 'private, no-store'}) from error
+    content_type = upstream.headers.get('Content-Type', '').lower()
+    if not content_type.startswith('multipart/x-mixed-replace'):
+        upstream.close()
+        raise HTTPException(503, 'The camera feed is unavailable.',
+                            headers={'Cache-Control': 'private, no-store'})
+    return StreamingResponse(live_frames(upstream),
+                             media_type='multipart/x-mixed-replace; boundary=frame',
+                             headers={'Cache-Control': 'private, no-store',
+                                      'X-Accel-Buffering': 'no',
+                                      'X-Content-Type-Options': 'nosniff'},
+                             background=BackgroundTask(upstream.close))
 
 
 def sam3_settings():

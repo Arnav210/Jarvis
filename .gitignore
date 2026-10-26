@@ -170,3 +170,6 @@ __pycache__/
 # Face privacy source and regression checks; model files remain private.
 !/Jarvis-Web/backend/face_privacy.py
 !/Jarvis-Web/tests/test_face_privacy.py
+
+# Synthetic live-view tests only; camera frames are not stored.
+!/Jarvis-Web/tests/test_live_view.py

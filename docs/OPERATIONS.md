@@ -198,3 +198,13 @@ separate components. Object inspection uses the same contours with a stronger
 outline. Labels remain near each mask. No SAM3 predictions, saved masks, capture
 files, or inference settings are changed. Older captures without individual
 mask data can only show their previously saved overlay.
+
+## Website live view
+
+The Live section starts only when a viewer chooses Start live view. It forwards
+video from the existing loopback feed through the same website origin, with no
+audio, disk recording, new listening port, or camera-service startup. Stop, tab
+hiding, page departure, and connection failure disconnect and clear the image.
+The preview forwards at most five native JPEG frames per second without changing
+the capture schedule or full-resolution saved photos. If face privacy is enabled,
+live viewing is withheld rather than bypassing that policy.

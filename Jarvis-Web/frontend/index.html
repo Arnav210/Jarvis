@@ -9,7 +9,7 @@
   <a class="skip-link" href="#main">Skip to room occupancy</a>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Jarvis home"><span class="brand-mark" aria-hidden="true">J<span>3K</span></span><span>JARVIS3000<small>CONTROL INTERFACE</small></span></a>
-    <nav aria-label="Dashboard sections"><a href="#occupancy" class="nav-active">Overview</a><a href="#capture-status">Capture health</a><a href="#captures">Archive</a></nav>
+    <nav aria-label="Dashboard sections"><a href="#occupancy" class="nav-active">Overview</a><a href="#capture-status">Capture health</a><a href="#live-view">Live</a><a href="#captures">Archive</a></nav>
     <span class="connection"><span id="status-dot" class="dot"></span><span id="status-badge" role="status">Connecting</span></span>
   </header>
   <main id="main">
@@ -43,6 +43,12 @@
       <div class="chart-footer"><button id="observations-toggle" class="text-button" aria-expanded="false" aria-controls="observations-table">Show observations</button></div></div>
       <div id="observations-table" class="observations-table" hidden><table><thead><tr><th scope="col">Time</th><th scope="col">People</th><th scope="col">Source</th></tr></thead><tbody id="observations-body"></tbody></table></div>
     </section>
+    <section id="live-view" class="panel live-panel" aria-labelledby="live-title">
+      <div class="panel-heading live-heading"><div><p class="eyebrow">LIVE CAMERA</p><h2 id="live-title">Live view</h2></div><div class="live-actions"><span id="live-status" class="live-status" data-state="stopped" role="status">Stopped</span><button id="live-start" class="button live-primary" type="button">Start live view</button><button id="live-stop" class="button quiet" type="button" disabled>Stop</button><button id="live-fullscreen" class="button quiet" type="button" aria-pressed="false" aria-controls="live-view">Fullscreen</button></div></div>
+      <div class="live-player"><img id="live-image" alt="Live Jarvis camera video" draggable="false" hidden><div id="live-empty" class="empty-state"><span class="empty-icon" aria-hidden="true">◉</span><h3>See the room now</h3><p id="live-message">Start live view to see the room now.</p></div></div>
+      <p class="live-note">Video only. This view is not recorded and stops when this tab is hidden. Saved captures remain in the archive.</p>
+    </section>
+
     <section id="captures" aria-labelledby="captures-title">
       <div class="section-heading"><div><p class="eyebrow">03 / VISUAL ARCHIVE</p><h2 id="captures-title">Capture archive</h2><p class="intro small">Every saved frame, organized by date. Select a picture to inspect its detections.</p></div><span class="count-badge"><strong id="capture-count">—</strong> captures on selected day</span></div>
       <div class="workspace">

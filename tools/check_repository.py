@@ -39,6 +39,7 @@ WEB_SOURCE_PATHS = {
     'Jarvis-Web/frontend/style.css',
     'Jarvis-Web/tests/test_history.py',
     'Jarvis-Web/tests/test_masks.py',
+    'Jarvis-Web/tests/test_live_view.py',
 }
 
 

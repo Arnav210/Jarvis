@@ -512,4 +512,107 @@ $('featured-image').onerror=()=>{
   else{failedImage=$('featured-image').getAttribute('src');renderDisplay();}
 };
 
+// Live video is opt-in, video-only, and stays in memory until the view is stopped.
+let liveController=null,liveImageUrl=null,liveSession=0,liveWatchdog=null,liveLastFrame=0;
+function stopLiveView(message='Start live view to see the room now.',state='stopped') {
+  liveSession++;
+  liveController?.abort();liveController=null;
+  clearInterval(liveWatchdog);liveWatchdog=null;
+  const image=$('live-image');image.onload=null;image.onerror=null;
+  image.removeAttribute('src');image.hidden=true;
+  if(liveImageUrl)URL.revokeObjectURL(liveImageUrl);liveImageUrl=null;
+  $('live-empty').hidden=false;$('live-message').textContent=message;
+  $('live-status').textContent=state==='error'?'Unavailable':'Stopped';
+  $('live-status').dataset.state=state;
+  $('live-start').disabled=false;$('live-stop').disabled=true;
+}
+function liveMarker(bytes,second,from=0) {
+  for(let i=from;i<bytes.length-1;i++)if(bytes[i]===255&&bytes[i+1]===second)return i;
+  return -1;
+}
+async function startLiveView() {
+  if(liveController||document.hidden)return;
+  const session=++liveSession,controller=new AbortController();liveController=controller;
+  const started=Date.now();liveLastFrame=0;
+  $('live-start').disabled=true;$('live-stop').disabled=false;
+  $('live-status').textContent='Connecting';$('live-status').dataset.state='connecting';
+  $('live-message').textContent='Connecting to the camera…';
+  const image=$('live-image');
+  image.onload=()=>{
+    if(session!==liveSession)return;
+    liveLastFrame=Date.now();image.hidden=false;$('live-empty').hidden=true;
+    if($('live-status').dataset.state!=='live'){
+      $('live-status').textContent='Live video';$('live-status').dataset.state='live';
+    }
+  };
+  image.onerror=()=>{if(session===liveSession)stopLiveView('The video could not be displayed. Start again to retry.','error');};
+  liveWatchdog=setInterval(()=>{
+    if(session!==liveSession)return;
+    if((liveLastFrame&&Date.now()-liveLastFrame>6000)||(!liveLastFrame&&Date.now()-started>12000)){
+      stopLiveView('The camera stopped sending video. Start again to reconnect.','error');
+    }
+  },1000);
+  let reader;
+  try{
+    const response=await fetch('/api/live/stream.mjpg',{cache:'no-store',signal:controller.signal});
+    if(!response.ok||!response.body)throw Error('The camera feed is unavailable. Try again later.');
+    if(!response.headers.get('content-type')?.includes('multipart/x-mixed-replace'))throw Error('Live viewing is unavailable. Refresh the page and try again.');
+    reader=response.body.getReader();let buffer=new Uint8Array(0);
+    while(session===liveSession){
+      const {value,done}=await reader.read();if(done)break;
+      const joined=new Uint8Array(buffer.length+value.length);joined.set(buffer);joined.set(value,buffer.length);buffer=joined;
+      while(session===liveSession){
+        const start=liveMarker(buffer,216);
+        if(start<0){buffer=buffer.slice(-1);break;}
+        if(start)buffer=buffer.slice(start);
+        const end=liveMarker(buffer,217,2);
+        if(end<0)break;
+        const jpeg=buffer.slice(0,end+2);buffer=buffer.slice(end+2);
+        if(liveImageUrl)URL.revokeObjectURL(liveImageUrl);
+        liveImageUrl=URL.createObjectURL(new Blob([jpeg],{type:'image/jpeg'}));
+        image.src=liveImageUrl;
+      }
+      if(buffer.length>12*1024*1024)throw Error('The video could not be displayed. Start again to retry.');
+    }
+    if(session===liveSession)stopLiveView('The live connection ended. Start again to reconnect.','error');
+  }catch(error){
+    if(session===liveSession&&!controller.signal.aborted)stopLiveView(error.message||'The live connection was lost. Start again to reconnect.','error');
+  }finally{
+    if(reader){try{await reader.cancel();}catch{}reader.releaseLock();}
+  }
+}
+const livePanel=$('live-view'),liveFullscreen=$('live-fullscreen');
+function setLiveExpanded(expanded) {
+  livePanel.classList.toggle('live-expanded',expanded);
+  document.body.classList.toggle('live-fullscreen-open',expanded);
+  liveFullscreen.textContent=expanded?'Exit fullscreen':'Fullscreen';
+  liveFullscreen.setAttribute('aria-pressed',String(expanded));
+}
+async function exitLiveFullscreen() {
+  if(document.fullscreenElement===livePanel){try{await document.exitFullscreen();}catch{}}
+  if(document.fullscreenElement===livePanel)return;
+  setLiveExpanded(false);liveFullscreen.focus({preventScroll:true});
+}
+liveFullscreen.onclick=async()=>{
+  if(livePanel.classList.contains('live-expanded')){await exitLiveFullscreen();return;}
+  setLiveExpanded(true);
+  if(livePanel.requestFullscreen){try{await livePanel.requestFullscreen();}catch{/* Keep the browser-window fallback. */}}
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(document.fullscreenElement!==livePanel&&livePanel.classList.contains('live-expanded')){
+    setLiveExpanded(false);liveFullscreen.focus({preventScroll:true});
+  }
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&livePanel.classList.contains('live-expanded')){
+    event.preventDefault();exitLiveFullscreen();
+  }
+});
+
+$('live-start').onclick=startLiveView;
+$('live-stop').onclick=()=>stopLiveView('Live view stopped. Start it again whenever you need it.');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&liveController)stopLiveView('Live view stopped while this tab was hidden.');});
+window.addEventListener('pagehide',()=>stopLiveView());
+
+
 renderDisplay();renderGallery();renderOccupancy();poll();setInterval(updateFreshness,30000);

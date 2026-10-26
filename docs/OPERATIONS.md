@@ -58,6 +58,12 @@ Each complete picture is published atomically to `Footage/`. The existing
 saves the people count for the website's daily occupancy graph. Processing
 can take several minutes. Failed camera captures do not publish partial files. When the shared local
 camera feed is active, snapshots reuse it so the room stream can continue.
+Both the shared feed and direct-camera fallback request 1920x1080 MJPEG at 30 fps.
+JPEG frames are copied without re-encoding, preserving the camera output and
+avoiding an additional lossy compression step. Existing pictures stay unchanged.
+After changing feed settings, reload `jarvis-camera-feed.service` on a weekday;
+verify the dimensions of the next scheduled saved photo rather than triggering
+an extra capture.
 The timer does not replay missed pictures after downtime.
 
 Install the two `systemd/user/jarvis-capture.*` files in

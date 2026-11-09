@@ -25,7 +25,6 @@ from collections import deque
 from pathlib import Path
 from jarvis.ui.jarvis_status import emit as status_emit, runtime as status_runtime, open_window as open_status_window, attention as status_attention
 
-from jarvis.music.jarvis_music_duck import ducked as duck_music, recover as recover_music_volume
 from jarvis.audio.jarvis_mic_meter import MicMeter
 from jarvis.audio.jarvis_manual_listen import manual_active
 
@@ -386,7 +385,6 @@ def main() -> int:
         log(f"Missing command: {LISTEN_COMMAND}")
         return 1
 
-    recover_music_volume()
     model = load_model()
     try:
         os.environ['JARVIS_STATUS_FILE'] = str(status_runtime() / 'state.json')
@@ -418,19 +416,18 @@ def main() -> int:
             score = max((float(value) for value in predictions.values()), default=0.0)
             if score >= THRESHOLD and not manual_active():
                 log(f"Hey Jarvis detected (confidence {score:.2f})")
-                with duck_music():
-                    status_emit('listening', 'Wake phrase detected. Listening for one command.', result='running', started=str(time.time()), transcript='', reply='', speaker='Pending', attention='')
-                    try:
-                        open_status_window()
-                    except OSError:
-                        pass
-                    audio_path = capture_command(recorder.stdout, tuple(recent_audio))
-                    if audio_path is None:
-                        break
-                    if not running:
-                        audio_path.unlink(missing_ok=True)
-                        break
-                    run_conversation(model, audio_path)
+                status_emit('listening', 'Wake phrase detected. Listening for one command.', result='running', started=str(time.time()), transcript='', reply='', speaker='Pending', attention='')
+                try:
+                    open_status_window()
+                except OSError:
+                    pass
+                audio_path = capture_command(recorder.stdout, tuple(recent_audio))
+                if audio_path is None:
+                    break
+                if not running:
+                    audio_path.unlink(missing_ok=True)
+                    break
+                run_conversation(model, audio_path)
                 break
 
         stop_recorder()

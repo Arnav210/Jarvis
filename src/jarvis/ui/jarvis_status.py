@@ -254,9 +254,6 @@ def run_listen(script, args, window=True, manual=False):
                 return 75
             # Preserve the existing listen lock's busy behavior.
             return subprocess.call([script, *args], env=env)
-        if manual:
-            from jarvis.music.jarvis_music_duck import ducked
-            resources.enter_context(ducked())
         path = runtime() / 'state.json'
         # Clear the last command before any child can emit status.
         path.unlink(missing_ok=True)
@@ -338,7 +335,7 @@ def reactor_lines(data, now=None, large=True):
 
 
 def draw(stdscr):
-    from jarvis.ui.jarvis_music_panel import draw_console
+    from jarvis.ui.jarvis_console_layout import draw_console
     draw_console(stdscr, sys.modules[__name__])
 
 

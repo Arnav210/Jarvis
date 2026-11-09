@@ -137,15 +137,14 @@ environment file and a drop-in with `EnvironmentFile=%h/.config/jarvis/jarvis.en
 
 Optional Spotify uses your own developer application/client ID, redirect URI, and local
 receiver. OAuth tokens and go-librespot configuration live under the user's private state
-and configuration directories. They must not be copied into this repository. Local music
-requires a separately created `data/music/library.json` and media library.
+and configuration directories. They must not be copied into this repository. Music
+commands use Spotify; no downloaded song collection or media index is required.
 
 ## Service templates and installation
 
 `systemd/user/` contains portable templates for the `$HOME/Jarvis` layout. `%h` and `%t`
 refer to the service user's home and runtime directory. The wake service's
-`20-single-command.conf` sets one command per wake phrase; `30-music-duck.conf` handles
-abnormal-exit player recovery. The SAM3 template uses the current `bin/run_sam.sh` path.
+`20-single-command.conf` sets one command per wake phrase. The SAM3 template uses the current `bin/run_sam.sh` path.
 
 The stream template uses the default Pulse/PipeWire microphone. The existing machine's
 installed stream and log configuration selects its BRIO explicitly; configure
@@ -155,13 +154,13 @@ stream listens on TCP port 5000 when explicitly started; use your existing priva
 On a new machine, compare templates and configure hardware before copying selected units
 to `~/.config/systemd/user/`. Copy the wake override directory along with the wake unit.
 Then run `systemctl --user daemon-reload` and start only the services you intend to use.
-Captain's Log and music are on-demand services. Starting wake/camera/stream services
+Captain's Log is an on-demand service. Starting wake/camera/stream services
 activates the corresponding hardware. The source migration updated installed user-service paths and restarted only the
 previously active wake listener and SAM3 watcher. A fresh installation still requires
 reviewing and installing the templates explicitly.
 
 ## Recovery data
 
-Back up private recordings, footage, masks, voice profiles, local music, model caches,
+Back up private recordings, footage, masks, voice profiles, model caches,
 and credentials separately. Git restores source only. `docs/READINESS.md` records which
 checks were run and the limits of the setup verification.

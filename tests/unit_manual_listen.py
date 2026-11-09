@@ -1,4 +1,3 @@
-import contextlib
 import fcntl
 import json
 import os
@@ -34,12 +33,12 @@ class ManualListenTests(unittest.TestCase):
             self.assertEqual(os.environ['JARVIS_MANUAL_TRIGGER'],'1')
             self.assertEqual(run.call_args.kwargs,{'window':False,'manual':True})
 
-    def test_runner_lock_busy_does_not_start_child_or_duck_music(self):
+    def test_runner_lock_busy_does_not_start_child(self):
         with (manual.root()/'runner.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            with patch.object(status.subprocess,'Popen') as popen,patch('jarvis.music.jarvis_music_duck.ducked') as duck:
+            with patch.object(status.subprocess,'Popen') as popen:
                 self.assertEqual(status.run_listen('/unused',[],window=False,manual=True),75)
-                popen.assert_not_called();duck.assert_not_called()
+                popen.assert_not_called()
 
     def test_fresh_capture_is_not_interrupted(self):
         with patch.object(manual.time,'time',return_value=100):
@@ -64,13 +63,12 @@ class ManualListenTests(unittest.TestCase):
         script=Path(self.temp.name)/'fake-listen'
         script.write_text('#!/bin/sh\nprintf "Listening for 5 seconds...\\nTranscript: test command\\nJarvis: Test complete.\\n"\n')
         script.chmod(0o700)
-        with patch.dict(os.environ,{'JARVIS_MANUAL_TRIGGER':'1'}),patch('jarvis.music.jarvis_music_duck.ducked',return_value=contextlib.nullcontext()) as duck:
+        with patch.dict(os.environ,{'JARVIS_MANUAL_TRIGGER':'1'}):
             result=status.run_listen(str(script),[],window=False,manual=True)
         self.assertEqual(result,0)
         data=status.read_state(manual.root()/'state.json')
         self.assertEqual(data['stage'],'complete')
         self.assertEqual(data['transcript'],'test command')
         self.assertEqual(data['reply'],'Test complete.')
-        duck.assert_called_once()
 
 if __name__=='__main__':unittest.main()

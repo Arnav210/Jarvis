@@ -7,7 +7,7 @@ Completed 2026-10-20 on the live Ubuntu Jarvis installation.
 The source is prepared for the public GitHub repository `Arnav210/Jarvis`. The local baseline includes the
 previously uncommitted working source and launcher moves, source allowlists, setup and
 architecture documentation, environment snapshots, model inventory, service templates,
-existing regression checks, a synthetic music fixture, source/history audit tooling,
+existing regression checks, source/history audit tooling,
 and a GitHub Actions workflow.
 
 ## Verified
@@ -15,9 +15,11 @@ and a GitHub Actions workflow.
 - Exported the complete proposed Git source tree to a separate temporary directory and
   ran checks there, without copying ignored files, recordings, models, or environments.
 - All 44 unit tests passed, along with the console design suite (55 layout scenarios),
-  silent MPV duck/recovery checks, and music-panel integration checks.
-- Music tests generate temporary silent WAVs and use temporary IPC/state directories;
-  they do not read the household music library or use the room speaker.
+  silent media checks, and console integration checks.
+- Media tests generated temporary silent WAVs and used temporary IPC/state directories;
+  they did not read private media or use the room speaker.
+- The retired song-player tests have since been replaced by mocked Spotify telemetry
+  and command-routing tests.
 - Source audit passed: Python parsing, shell syntax, first-party import visibility,
   source size/type checks, and 10 private-path exclusion probes.
 - Reachable Git history and proposed files were checked for private/generated paths

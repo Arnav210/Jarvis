@@ -1,4 +1,3 @@
-import contextlib
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +9,6 @@ import wave
 
 from jarvis.ui import jarvis_score as score
 from jarvis.ui import jarvis_ironman as film
-from jarvis.music import jarvis_music as music
 
 
 class ScoreTests(unittest.TestCase):
@@ -43,20 +41,6 @@ class ScoreTests(unittest.TestCase):
         with patch.object(score,'request',side_effect=OSError):
             self.assertEqual(score.elapsed({'show_started':'5','show_audio_socket':'/missing'},9),4)
 
-    def test_library_restores_only_the_original_player_and_track(self):
-        with tempfile.TemporaryDirectory() as folder:
-            sock=Path(folder)/'fake-player';sock.touch()
-            state={'pause':False,'pid':10,'path':'synthetic.wav'}
-            def ipc(command):
-                if command[0]=='get_property':return state[command[1]]
-                state[command[1]]=command[2]
-            with patch.object(music,'SOCKET',sock),patch.object(music,'controller_lock',return_value=contextlib.nullcontext()),patch.object(music,'ipc',side_effect=ipc):
-                pause=score.LibraryPause();pause.begin()
-                self.assertTrue(state['pause'])
-                pause.restore();self.assertFalse(state['pause'])
-                pause.begin();state['path']='new-track.wav'
-                pause.restore();self.assertTrue(state['pause'])
-
     @unittest.skipUnless(shutil.which('mpv') and os.name=='posix','Requires the silent Linux MPV output')
     def test_real_player_clock_and_cleanup_with_null_audio(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -69,7 +53,7 @@ class ScoreTests(unittest.TestCase):
             def silent_start(command,**kwargs):
                 return original([command[0],'--ao=null',*command[1:]],**kwargs)
             try:
-                with patch.object(score.subprocess,'Popen',side_effect=silent_start),patch.object(score.LibraryPause,'begin'),patch.object(score.LibraryPause,'restore'):
+                with patch.object(score.subprocess,'Popen',side_effect=silent_start):
                     player.start()
                     deadline=time.monotonic()+1.5
                     position=player.position() or 0

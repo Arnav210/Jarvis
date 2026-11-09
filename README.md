@@ -35,7 +35,7 @@ are provisioned separately.
 | Speaker recognition | Uses locally enrolled voice profiles to identify speakers. Profiles and enrollment recordings remain private. | Speaker module, Titanet model |
 | Mission-control console | Displays assistant activity, microphone levels, responses, music information, and system telemetry. | Terminal UI, reactor renderer, status and vitals modules |
 | Computer awareness | Answers bounded questions about local storage, memory, load, and service state through read-only inspection tools. | Computer inspection module and local AI planner |
-| Local music | Controls a private MPV player and temporarily lowers its volume during commands, with recovery afterward. Spotify is a separate optional integration. | Music controller, ducking module, MPV IPC |
+| Spotify | Controls the Spotify Connect receiver and displays playback state. | Spotify controller, go-librespot, read-only telemetry |
 | Daily mission briefing | Reads a manually prepared local class plan and displays its mission, tasks, assignments, and success condition. | Briefing command and console panels |
 | Camera and recording | Provides a shared camera feed, photo capture, previews, and requested Captain's Log recordings. | Camera feed, recording package, FFmpeg |
 | Optional vision | Processes captured photos with SAM3; includes separate object-monitoring, depth-estimation, measurement, and gesture components. | SAM3, Depth Anything 3, MediaPipe |
@@ -63,7 +63,7 @@ flowchart TD
     J --> K["Playback through PipeWire"]
 ```
 
-The voice path coordinates listening, cancellation, console state, and music ducking.
+The voice path coordinates listening, cancellation, and console state.
 Camera processing and recording are separate paths: the SAM3 watcher processes
 completed JPEG captures, while Captain's Log recording uses the shared camera feed
 and an audio source.
@@ -170,7 +170,7 @@ manually. See [Daily mission briefing](docs/MISSION_BRIEFING.md) for its format.
 The animation's optional music is excluded from Git; see
 [Iron Man: Skyfall](docs/IRON_MAN.md) for controls and audio setup.
 
-Other launchers include `jarvis-listen`, `jarvis-speak`, `jarvis-music`,
+Other launchers include `jarvis-listen`, `jarvis-speak`,
 `jarvis-camera`, `jarvis-preview`, `jarvis-log`, `jarvis-enroll`,
 `jarvis-identify`, `jarvis-vitals`, and `jarvis-reset`. Commands that listen,
 speak, capture, record, enroll, or play media act on the configured hardware and
@@ -184,7 +184,7 @@ local state.
 | `src/jarvis/assistant/` | Command routing, local AI integration, activity state, and mission briefings. |
 | `src/jarvis/audio/` | Wake detection, listening coordination, speaker recognition, and microphone levels. |
 | `src/jarvis/computer/` | Bounded computer inspection and reset coordination. |
-| `src/jarvis/music/` | Local music control, volume ducking, and optional Spotify integration. |
+| `src/jarvis/music/` | Spotify controls and playback integration. |
 | `src/jarvis/recording/` | Captain's Log recording. |
 | `src/jarvis/ui/` | Console layout, reactor and animation renderers, status, and telemetry. |
 | `src/jarvis/vision/` | Camera feed, previews, SAM3 processing, object monitoring, depth, and gestures. |
@@ -271,9 +271,9 @@ prepared environment:
 .venv-test/bin/python tools/run_checks.py
 ```
 
-The checks cover unit behavior, console layouts, and silent music integration,
-including volume ducking and recovery. They use temporary state and synthetic
-media rather than personal recordings or a live music library.
+The checks cover unit behavior, console layouts, Spotify telemetry, and the isolated
+animation soundtrack. They use temporary state, mocked Spotify responses, and
+synthetic media with null audio output.
 
 Passing checks does not verify room audibility, wake-word accuracy, camera capture,
 or full optional-model inference on a new machine. Hardware behavior needs its own

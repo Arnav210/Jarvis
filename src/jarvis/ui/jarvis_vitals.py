@@ -26,7 +26,7 @@ from collections import deque
 
 PROJECT = Path(__file__).resolve().parents[3]
 USER_SERVICES = [('Wake listener', 'jarvis-wake.service'), ('Speech recognition', 'jarvis-stt.service'),
-                 ('Vision / SAM3', 'jarvis-sam3.service'), ('Local music', 'jarvis-music.service'),
+                 ('Vision / SAM3', 'jarvis-sam3.service'),
                  ('Spotify', 'jarvis-spotify.service'), ('Room stream', 'jarvis-stream.service')]
 SYSTEM_SERVICES = [('Local AI', 'ollama.service'), ('Depth vision', 'jarvis.vision.depth_service.service')]
 

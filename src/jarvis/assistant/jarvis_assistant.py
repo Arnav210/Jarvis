@@ -23,7 +23,6 @@ import wave
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from jarvis.music.jarvis_music import MusicError, parse_voice as parse_local_music, perform as perform_local_music
 from jarvis.ui.jarvis_status import emit as status_emit
 from jarvis.ui.jarvis_status import attention as status_attention
 from jarvis.assistant.room_info import intent as room_info_intent, answer as room_info_answer
@@ -166,15 +165,6 @@ def set_audio_mode(mode: str) -> None:
     except OSError as error:
         print(f"State error: {error}", file=sys.stderr)
 
-
-def local_music_command(action: str, query: str = '') -> None:
-    status_emit('action', 'Controlling the local music library.')
-    try:
-        message = perform_local_music(action, query)
-    except MusicError as error:
-        message = str(error)
-        status_attention(message)
-    speak(message)
 
 
 def spotify_command(command: str, *arguments: str) -> None:
@@ -428,8 +418,6 @@ def route(transcript: str) -> None:
         from jarvis.ui.jarvis_halloween import run_show
         if run_show():
             speak("Happy Halloween, sir.")
-    elif (music_request := parse_local_music(text)) is not None:
-        local_music_command(*music_request)
     elif re.search(r"\b(?:what(?:'s| is) playing|what song is (?:this|playing)|now playing)\b", text):
         spotify_command("now-playing")
     elif re.search(r"\b(?:pause|stop) (?:the )?(?:music|song|spotify)\b", text):
@@ -487,7 +475,7 @@ def route(transcript: str) -> None:
     elif re.search(r"\b(good evening)\b", text):
         speak("Good evening. All systems are standing by.")
     elif re.search(r"\b(what can you do|help|commands)\b", text):
-        speak("I can report the latest recorded people count, today's peak occupancy and busiest observation, the last capture time, and how many captures were analyzed today. I can also give the daily mission briefing, answer questions, inspect folder sizes and free disk space, find files, check memory and CPU load, report service status, use the camera, open the latest saved or masked image, play a Halloween ASCII show, control local music, repeat my last message, and switch audio modes.")
+        speak("I can report the latest recorded people count, today's peak occupancy and busiest observation, the last capture time, and how many captures were analyzed today. I can also give the daily mission briefing, answer questions, inspect folder sizes and free disk space, find files, check memory and CPU load, report service status, use the camera, open the latest saved or masked image, play a Halloween ASCII show, control Spotify, repeat my last message, and switch audio modes.")
     elif re.search(r"\b(hello|hi|good morning|good afternoon|good evening)\b", text):
         greeting = f"Hello, {SPEAKER}." if SPEAKER != "Unknown" else "Hello."
         speak(f"{greeting} Jarvis is online and ready.")

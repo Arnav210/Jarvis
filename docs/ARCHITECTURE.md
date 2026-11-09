@@ -18,9 +18,8 @@ coordinate command ownership and reset state. `jarvis_mic_meter.py` derives disp
 state and presentation. `jarvis_vitals.py` provides system telemetry. `jarvis_computer.py`
 provides bounded local inspection; `jarvis_image_view.py` displays requested images.
 
-`jarvis_music.py` controls a local MPV user service through a private IPC socket.
-`jarvis_music_duck.py` lowers only that player's level during commands and restores it;
-`jarvis_music_panel.py` provides telemetry. `jarvis_spotify.py` is a separate optional path.
+`jarvis_spotify.py` controls the Spotify Connect receiver through its loopback API.
+`jarvis_spotify_panel.py` reads playback telemetry without changing playback.
 
 ## Recording and vision
 
@@ -75,9 +74,7 @@ First-party modules now live under `src/jarvis/`. The source migration maps:
 - `jarvis_log.py` → `src/jarvis/recording/jarvis_log.py`
 - `jarvis_manual_listen.py` → `src/jarvis/audio/jarvis_manual_listen.py`
 - `jarvis_mic_meter.py` → `src/jarvis/audio/jarvis_mic_meter.py`
-- `jarvis_music.py` → `src/jarvis/music/jarvis_music.py`
-- `jarvis_music_duck.py` → `src/jarvis/music/jarvis_music_duck.py`
-- `jarvis_music_panel.py` → `src/jarvis/ui/jarvis_music_panel.py`
+- `jarvis_spotify_panel.py` → `src/jarvis/ui/jarvis_spotify_panel.py`
 - `jarvis_preview.py` → `src/jarvis/vision/jarvis_preview.py`
 - `jarvis_reactor.py` → `src/jarvis/ui/jarvis_reactor.py`
 - `jarvis_remarks.py` → `src/jarvis/ui/jarvis_remarks.py`

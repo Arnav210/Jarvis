@@ -80,8 +80,8 @@ def clock(value):
 def music_lines(data,width,activity='standby'):
     state=data.get('state','unavailable')
     if state not in {'playing','paused'}:
-        message={'stopped':'Nothing playing','checking':'Checking local player…','unavailable':'Player unavailable'}.get(state,'Player unavailable')
-        return box('NOW PLAYING',[(message,0),('Say Hey Jarvis to choose a song.',3),('',0),('LOCAL LIBRARY',3)],width,minimum=10)
+        message={'stopped':'Nothing playing','checking':'Checking Spotify…','unavailable':'Spotify unavailable'}.get(state,'Spotify unavailable')
+        return box('NOW PLAYING',[(message,0),('Say Hey Jarvis to choose a song.',3),('',0),('SPOTIFY',3)],width,minimum=10)
     lowered=data.get('lowered') and state=='playing'
     if state=='paused':label='PAUSED'
     elif lowered:label='MUSIC LOWERED · '+{'speaking':'Responding','listening':'Listening'}.get(activity,'Processing')
@@ -94,7 +94,7 @@ def music_lines(data,width,activity='standby'):
     length=max(4,width-18)
     fill=min(length,int(length*min(elapsed/duration,1))) if duration else 0
     progress=clock(elapsed)+' '+'█'*fill+'─'*(length-fill)+' '+(clock(duration) if duration else '--:--')
-    note='Restores after the response' if lowered else 'LOCAL LIBRARY'
+    note='Restores after the response' if lowered else 'SPOTIFY'
     return box('NOW PLAYING',[(data.get('title','Unknown track'),0),(data.get('artist','Unknown artist'),3),('',0),
                               (label,4 if lowered else 1),(progress,1),(note,3)],width,minimum=10)
 
@@ -189,15 +189,14 @@ def timeline(data,activity):
     steps=[]
     if data.get('transcript'):steps.append((stamp(['transcrib','speaker','heard','matching']),'Heard command'))
     messages=' '.join(message.lower() for _,message in events)
-    if 'local music' in messages:action='Selected local music'
-    elif 'spotify' in messages:action='Selected Spotify'
+    if 'spotify' in messages:action='Selected Spotify'
     elif 'clock' in messages:action='Checked local clock'
     elif any(word in messages for word in ['selected','matching','controlling','sending']):action='Selected command'
     else:action=''
     if action:steps.append((stamp(['controlling','selected','sending','checking the local','matching']),action))
     reply=clean(data.get('reply',''))
     if reply and activity!='attention':
-        action='Started playback' if reply.startswith(('Playing ','Resuming local')) else 'Paused music' if reply=='Music paused.' else 'Stopped music' if reply=='Music stopped.' else 'Speaking response' if activity=='speaking' else 'Delivered response'
+        action='Started playback' if reply.startswith(('Playing ','Resuming music')) else 'Paused music' if reply=='Music paused.' else 'Stopped music' if reply=='Music stopped.' else 'Speaking response' if activity=='speaking' else 'Delivered response'
         steps.append((stamp(['playing the response','speaking']),action))
     if activity=='attention':steps.append((events[-1][0] if events else '','Needs attention'))
     elif activity=='standby' and reply:steps.append((stamp(['command finished','command complete']),'Complete'))
@@ -316,7 +315,7 @@ def compose(data,music,w,h,activity,reactor,now=None,scroll=0,diagnostics=False)
             put(h-4,origin,'MUSIC / '+clean(music.get('title'))+' · '+clean(music.get('artist')),1,width)
             label='PAUSED' if state=='paused' else 'MUSIC LOWERED' if music.get('lowered') else 'PLAYING'
             put(h-3,origin,label+' · '+clock(music.get('elapsed'))+' / '+(clock(music.get('duration')) if music.get('duration') else '--:--'),4 if state!='paused' and music.get('lowered') else 3,width)
-        else:put(h-3,origin,'MUSIC / '+('Player unavailable' if state=='unavailable' else 'Nothing playing'),3,width)
+        else:put(h-3,origin,'MUSIC / '+('Spotify unavailable' if state=='unavailable' else 'Nothing playing'),3,width)
     elif h>=6:
         put(h-2,origin,'MUSIC / '+clean(music.get('title') or 'Nothing playing'),3,width)
     result.extend(idle_drone_overlay(data,result,w,h,activity,now,scene=scene))
@@ -325,7 +324,7 @@ def compose(data,music,w,h,activity,reactor,now=None,scroll=0,diagnostics=False)
 
 def draw_console(stdscr,status):
     import curses
-    from jarvis.ui.jarvis_music_panel import MusicMonitor
+    from jarvis.ui.jarvis_spotify_panel import MusicMonitor
     from jarvis.audio.jarvis_manual_listen import ManualListenController
     from jarvis.computer.jarvis_reset import ResetController
     curses.curs_set(0);stdscr.timeout(150)

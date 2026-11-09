@@ -71,40 +71,12 @@ def elapsed(data, now=None):
     return fallback
 
 
-class LibraryPause:
-    """Pause the separate library player; restore only the same untouched track."""
-    def __init__(self):self.saved=None
-
-    def begin(self):
-        from jarvis.music.jarvis_music import controller_lock,ipc,SOCKET
-        try:
-            with controller_lock():
-                if not SOCKET.exists() or ipc(['get_property','pause']):return
-                saved=(ipc(['get_property','pid']),ipc(['get_property','path']))
-                ipc(['set_property','pause',True])
-                self.saved=saved
-        except Exception:
-            # No library player must never prevent the dedicated score from playing.
-            self.saved=None
-
-    def restore(self):
-        if self.saved is None:return
-        from jarvis.music.jarvis_music import controller_lock,ipc
-        try:
-            with controller_lock():
-                same=(ipc(['get_property','pid']),ipc(['get_property','path']))==self.saved
-                if same and ipc(['get_property','pause']):ipc(['set_property','pause',False])
-        except Exception:
-            pass
-        self.saved=None
-
 
 class Soundtrack:
     def __init__(self,path,runtime):
         self.path=Path(path)
         self.socket=Path(runtime)/f'ironman-score-{os.getpid()}.sock'
         self.process=None
-        self.library=LibraryPause()
 
     def start(self):
         self.socket.unlink(missing_ok=True)
@@ -118,7 +90,6 @@ class Soundtrack:
             try:
                 value=request(self.socket,['get_property','time-pos'])
                 if isinstance(value,(int,float)):
-                    self.library.begin()
                     request(self.socket,['set_property','pause',False])
                     return
             except (OSError,RuntimeError,ValueError):pass
@@ -137,4 +108,3 @@ class Soundtrack:
             try:self.process.wait(timeout=1.5)
             except subprocess.TimeoutExpired:self.process.kill();self.process.wait()
         self.socket.unlink(missing_ok=True)
-        self.library.restore()

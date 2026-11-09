@@ -68,8 +68,6 @@
 # Live command console source and launcher
 !/bin/jarvis-status
 
-# Local music controller; downloaded media remains private under data.
-!/bin/jarvis-music
 
 # GitHub preparation: current first-party source and existing tests.
 !/bin/jarvis-computer

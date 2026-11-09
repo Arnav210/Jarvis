@@ -10,7 +10,7 @@ data={'stage':'complete','result':'0','started':'100','updated':113,
       'transcript':'Hey Jarvis, play some song from Bruno Mars.',
       'reply':'Playing When I Was Your Man by Bruno Mars.',
       'events':[['20:33:36','Checking speaker identity.'],['20:33:37','Matching the transcript to an available command.'],
-                ['20:33:37','Matching the request to an available action.'],['20:33:37','Controlling the local music library.'],
+                ['20:33:37','Matching the request to an available action.'],['20:33:37','Sending the request to Spotify.'],
                 ['20:33:37','Playing the response through the room speaker.'],['20:33:37','Playing the response.'],
                 ['20:33:47','Command finished. Waiting for Hey Jarvis.']]}
 music={'state':'playing','title':'When I Was Your Man','artist':'Bruno Mars','elapsed':129,'duration':234,'lowered':False}

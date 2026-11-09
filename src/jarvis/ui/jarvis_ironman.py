@@ -780,7 +780,6 @@ def main():
         print('\n'.join(''.join(row) for row in rows))
         return 0
     from jarvis.ui import jarvis_status as status
-    from jarvis.music.jarvis_music_duck import ducked
     import fcntl
     import os
     with (status.runtime()/'runner.lock').open('a') as lock:
@@ -791,8 +790,7 @@ def main():
         os.environ['JARVIS_STATUS_FILE']=str(status.runtime()/'state.json')
         (status.runtime()/'state.json').unlink(missing_ok=True)
         status.open_window(force=True)
-        with ducked():
-            completed=run_show(soundtrack=not args.silent)
+        completed=run_show(soundtrack=not args.silent)
         status.emit('complete' if completed else 'cancelled','Skyfall finished.' if completed else 'Skyfall cancelled.',result='0' if completed else 'cancelled')
     return 0 if completed else 130
 

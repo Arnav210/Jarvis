@@ -16,11 +16,11 @@ class ActivityCaptionTests(unittest.TestCase):
     def test_real_controller_emits_operation_sequence(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
-            music=root/'Jarvis/data/music';music.mkdir(parents=True)
-            (music/'sample.mp3').write_bytes(b'a'*100)
+            documents=root/'Jarvis/documents';documents.mkdir(parents=True)
+            (documents/'sample.txt').write_bytes(b'a'*100)
             path=root/'state.json'
             replies=iter([
-                {'role':'assistant','tool_calls':[{'function':{'name':'inspect_path','arguments':{'path':'music'}}}]},
+                {'role':'assistant','tool_calls':[{'function':{'name':'inspect_path','arguments':{'path':'documents'}}}]},
                 {'role':'assistant','content':'Done.'},
             ])
             observed=[]
@@ -29,7 +29,7 @@ class ActivityCaptionTests(unittest.TestCase):
                 return io.BytesIO(json.dumps({'message':next(replies)}).encode())
             with patch.dict(os.environ,{'JARVIS_STATUS_FILE':str(path)}),patch.object(computer,'HOME',root),patch.object(computer,'PROJECT',root/'Jarvis'),patch.object(computer,'RUNTIME',root/'private'),patch.object(computer.urllib.request,'urlopen',side_effect=response):
                 status.emit('starting',result='running',started='100')
-                answer=computer.ask('How big is the music folder?')
+                answer=computer.ask('How big is the documents folder?')
                 self.assertIn('100.0 B',answer)
                 data=status.read_state(path)
                 captions=[entry[1] for entry in data['activity_events']]
@@ -58,7 +58,7 @@ class ActivityCaptionTests(unittest.TestCase):
         self.assertIn('memory',activity.tool_activity('system_health',{})['activity_caption'])
 
     def test_current_caption_and_fast_steps_are_visible(self):
-        data={'stage':'processing','result':'running','model_pending':'1','processing_started':'100','activity_caption':'Reviewing the inspection results','activity_events':[['12:00:00','Choosing the next inspection','planning',''],['12:00:30','Measuring storage use','inspecting','music'],['12:00:30','Reviewing the inspection results','reviewing','']]}
+        data={'stage':'processing','result':'running','model_pending':'1','processing_started':'100','activity_caption':'Reviewing the inspection results','activity_events':[['12:00:00','Choosing the next inspection','planning',''],['12:00:30','Measuring storage use','inspecting','documents'],['12:00:30','Reviewing the inspection results','reviewing','']]}
         for width,height in [(144,48),(220,58),(100,40),(80,24),(40,12)]:
             positions,_=layout.compose(data,{},width,height,'processing',status.reactor_lines,now=150)
             text=' '.join(item[2] for item in positions)

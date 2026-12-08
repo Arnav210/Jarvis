@@ -1,0 +1,5 @@
+// Standalone Jarvis-Web entry point. Compile with the command in
+// docs/ONBOARDING.md (output: ../onboarding.css). The OCS site imports
+// "materials/main.scss" and its shared variables instead of the adapter.
+@import "theme-adapter";
+@import "jarvis-onboarding";

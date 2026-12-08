@@ -40,6 +40,23 @@ WEB_SOURCE_PATHS = {
     'Jarvis-Web/tests/test_history.py',
     'Jarvis-Web/tests/test_masks.py',
     'Jarvis-Web/tests/test_live_view.py',
+    'Jarvis-Web/backend/onboarding.py',
+    'Jarvis-Web/backend/onboarding_admin.py',
+    'Jarvis-Web/backend/onboarding_commands.py',
+    'Jarvis-Web/backend/onboarding_fixtures.py',
+    'Jarvis-Web/backend/onboarding_missions.py',
+    'Jarvis-Web/backend/onboarding_store.py',
+    'Jarvis-Web/frontend/login.html',
+    'Jarvis-Web/frontend/login.js',
+    'Jarvis-Web/frontend/onboarding.html',
+    'Jarvis-Web/frontend/onboarding.js',
+    'Jarvis-Web/frontend/onboarding.css',
+    'Jarvis-Web/frontend/scss/onboarding.scss',
+    'Jarvis-Web/frontend/scss/_theme-adapter.scss',
+    'Jarvis-Web/frontend/scss/_jarvis-onboarding.scss',
+    'Jarvis-Web/tests/onboarding_support.py',
+    'Jarvis-Web/tests/test_onboarding.py',
+    'Jarvis-Web/tests/test_onboarding_commands.py',
 }
 
 
@@ -105,7 +122,8 @@ def main():
               'VoiceProfiles/example/profile.json', 'models/example.onnx', 'voices/example.onnx',
               '.venv-wake/example.py', 'docs/.env', 'systemd/user/example.key', 'tests/__pycache__/example.pyc', 'Jarvis-Web/backups/example/server.py',
               'Jarvis-Web/tools/cloudflared', 'Jarvis-Web/frontend/.env',
-              'Jarvis-Web/frontend/style.css.backup', 'Jarvis-Web/backend/__pycache__/server.pyc']
+              'Jarvis-Web/frontend/style.css.backup', 'Jarvis-Web/backend/__pycache__/server.pyc',
+              'Jarvis-Web/backend/onboarding.json', 'Jarvis-Web/frontend/scss/onboarding.css.map']
     for name in probes:
         r = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '--quiet', '--no-index', name])
         if r.returncode != 0:

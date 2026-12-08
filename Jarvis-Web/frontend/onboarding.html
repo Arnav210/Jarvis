@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#11151c"><title>Jarvis3000 · Training</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261207-onboarding">
+  <link rel="stylesheet" href="/static/onboarding.css?v=20261207-onboarding">
+</head>
+<body>
+  <a class="skip-link" href="#lesson">Skip to the lesson</a>
+  <header class="topbar">
+    <a class="brand" href="/onboarding" aria-label="Jarvis training home"><span class="brand-mark" aria-hidden="true">J<span>3K</span></span><span>JARVIS3000<small>TRAINING</small></span></a>
+    <form class="topbar-session" method="post" action="/logout">
+      <span id="learner-name" class="topbar-session__name"></span>
+      <button class="button quiet" type="submit">Log out</button>
+    </form>
+  </header>
+  <main id="main" class="jarvis-onboarding">
+    <div class="jarvis-onboarding__header">
+      <div>
+        <p class="eyebrow">Jarvis training</p>
+        <h1>Learn Jarvis, then unlock it</h1>
+      </div>
+      <div class="jarvis-onboarding__progress">
+        <p id="progress-text" role="status">Loading your progress…</p>
+        <progress id="progress-meter" max="6" value="0" aria-labelledby="progress-text"></progress>
+      </div>
+    </div>
+    <div class="jarvis-onboarding__layout">
+      <nav class="jarvis-onboarding__nav" aria-labelledby="missions-title">
+        <h2 id="missions-title">Missions</h2>
+        <ol id="mission-list" class="jarvis-onboarding__missions"></ol>
+        <div id="unlock-panel" class="jarvis-onboarding__unlock">
+          <p id="unlock-text">Complete every mission to unlock Jarvis.</p>
+          <a id="enter-jarvis" class="button" href="/" hidden>Enter Jarvis</a>
+        </div>
+        <button id="dev-reset" class="text-button" type="button" hidden>Reset my training progress (development)</button>
+      </nav>
+      <section id="lesson" class="jarvis-onboarding__lesson" tabindex="-1" aria-labelledby="lesson-title">
+        <p class="jarvis-onboarding__muted">Loading missions…</p>
+      </section>
+    </div>
+  </main>
+  <script src="/static/onboarding.js?v=20261207-onboarding"></script>
+</body>
+</html>

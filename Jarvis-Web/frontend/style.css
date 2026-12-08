@@ -858,3 +858,9 @@ main {padding-top:32px;gap:24px}
 @media(min-width:801px) and (max-width:900px) {
   .capture-status-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Session controls shared by the dashboard and the training pages. */
+.topbar-session {display:flex;align-items:center;gap:var(--space-2);margin:0 0 0 auto;font-size:var(--type-small);color:var(--muted)}
+.topbar nav~.topbar-session {margin-left:0}
+.topbar-session .button {min-height:40px;padding:8px 12px}
+@media(max-width:480px) {.topbar-session__name {display:none}}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#11151c"><title>Jarvis3000 · Sign in</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261207-onboarding">
+  <link rel="stylesheet" href="/static/onboarding.css?v=20261207-onboarding">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to sign in</a>
+  <header class="topbar">
+    <a class="brand" href="/login" aria-label="Jarvis sign in"><span class="brand-mark" aria-hidden="true">J<span>3K</span></span><span>JARVIS3000<small>CONTROL INTERFACE</small></span></a>
+  </header>
+  <main id="main" class="jarvis-onboarding jarvis-onboarding--auth">
+    <section class="jarvis-onboarding__auth" aria-labelledby="auth-title">
+      <p class="eyebrow">Jarvis training</p>
+      <h1 id="auth-title">Sign in to start training</h1>
+      <p class="jarvis-onboarding__lead">New learners complete six short missions before the Jarvis dashboard opens. Your progress is saved to your own learner ID.</p>
+      <div class="jarvis-onboarding__switch" role="group" aria-label="Account">
+        <button type="button" id="show-login" aria-pressed="true" aria-controls="login-form">Sign in</button>
+        <button type="button" id="show-register" aria-pressed="false" aria-controls="register-form">New learner</button>
+      </div>
+      <form id="login-form" class="jarvis-onboarding__form" novalidate>
+        <label for="login-username">Learner ID</label>
+        <input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button" type="submit">Sign in</button>
+      </form>
+      <form id="register-form" class="jarvis-onboarding__form" novalidate hidden>
+        <label for="register-username">Learner ID</label>
+        <input id="register-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="register-username-help" pattern="[a-z0-9][a-z0-9._\-]{2,31}">
+        <p id="register-username-help" class="jarvis-onboarding__help">Use the ID your teacher gives you, such as your school username: 3–32 lowercase letters, numbers, dots, dashes, or underscores. Don’t use your full name.</p>
+        <label for="register-password">Choose a password</label>
+        <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="register-password-help">
+        <p id="register-password-help" class="jarvis-onboarding__help">At least 8 characters. Don’t share it: anyone with it can use your progress.</p>
+        <label for="register-code">Class code</label>
+        <input id="register-code" name="enrollment_code" type="password" autocomplete="off" required aria-describedby="register-code-help">
+        <p id="register-code-help" class="jarvis-onboarding__help">Your teacher shares this code in class.</p>
+        <button class="button" type="submit">Create account and start</button>
+      </form>
+      <p id="auth-message" class="jarvis-onboarding__feedback" role="alert" hidden></p>
+    </section>
+  </main>
+  <script src="/static/login.js?v=20261207-onboarding"></script>
+</body>
+</html>

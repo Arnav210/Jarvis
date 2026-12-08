@@ -15,6 +15,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from face_privacy import FacePrivacy, PrivacyUnavailable
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from onboarding_support import sign_in_trained_learner, temporary_settings
 
 spec = importlib.util.spec_from_file_location("privacy_test_server",
     Path(__file__).resolve().parents[1] / "backend/server.py")
@@ -52,7 +54,9 @@ class FacePrivacyTests(unittest.TestCase):
             mock = patch.object(server, name, value)
             mock.start()
             self.addCleanup(mock.stop)
-        self.client = TestClient(server.app)
+        # Image routes require a learner who finished onboarding.
+        temporary_settings(self)
+        self.client = sign_in_trained_learner(self, TestClient(server.app))
 
     def redacted(self, response):
         self.assertEqual(response.status_code, 200, response.text if response.status_code != 200 else "")

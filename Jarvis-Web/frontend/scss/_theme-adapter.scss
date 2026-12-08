@@ -1,0 +1,30 @@
+// Theme adapter: maps the Open Coding Society (OCS) shared variable names used
+// by _jarvis-onboarding.scss onto the Jarvis website's existing palette, so the
+// component compiles unchanged here and inside the OCS Jekyll site.
+//
+// Values mirror the custom properties in ../style.css (:root). In OCS these
+// names come from _sass/root-color-map.scss and _sass/open-coding/mixins/
+// _variables.scss instead, and this file is not used.
+
+// Colors (OCS: root-color-map.scss)
+$bg-1: #0b111b !default;        // style.css --bg
+$bg-2: #111d2b !default;        // style.css --panel
+$bg-3: #1c2d40 !default;        // style.css --raised
+$text: #edf3fa !default;        // style.css --text
+$text-muted: #a9b8cb !default;  // style.css --muted
+$accent: #80d9ed !default;      // style.css --accent
+$green: #8ddba4 !default;
+$red: #ff9a7d !default;         // style.css --missing
+
+// Spacing and radius scale (OCS: mixins/_variables.scss names)
+$spacing-xxxs: 6px !default;
+$spacing-xxs: 8px !default;     // style.css --space-1
+$spacing-xs: 12px !default;     // style.css --space-2
+$spacing-sm: 16px !default;     // style.css --space-3
+$spacing-md: 20px !default;
+$spacing-lg: 24px !default;     // style.css --space-4
+$spacing-xl: 32px !default;     // style.css --space-5
+$radius-xxs: 4px !default;
+$radius-xs: 6px !default;
+$radius-sm: 8px !default;       // style.css --radius
+$radius-md: 10px !default;

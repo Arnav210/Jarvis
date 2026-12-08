@@ -30,6 +30,10 @@ app = FastAPI()
 # Preserve the existing dashboard access configuration.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
+# Learner sign-in and onboarding gate every route in this file (default deny).
+# See docs/ONBOARDING.md for configuration and the room-info service token.
+import onboarding
+onboarding.install(app)
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 JARVIS_DIR = BASE_DIR.parent

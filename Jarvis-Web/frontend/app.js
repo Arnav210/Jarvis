@@ -18,6 +18,7 @@ let currentRuns = [], selectedFolder = null, viewMode = 'original', followLatest
 let capturesConnected = false, monitorConnected = false, changesOnly = false;
 let monitorLoading = false;
 let inspectionKey='',inspectionData=null,inspectionLoading=false,inspectionError='',selectedObjectId=null,inspectionTicket=0,hitTicket=0,overlapIds=[],inspectorSignature='';
+let gapDetectionIds=[],gapResult=null,gapError='',gapPending=false,gapTicket=0;
 let captureRequest = 0;
 let lastMonitorCheck = null, monitorStateAvailable = false, failedImage = null;
 let configuredMaskCategories = [], maskSourceAvailable = false;
@@ -77,9 +78,11 @@ async function fetchMaskCategories() {
 }
 function setView(mode) {selectedObjectId=null;inspectionError='';overlapIds=[];viewMode=mode; failedImage=null; renderDisplay();renderGallery();}
 function selectCapture(folder) {
+  if(folder!==selectedFolder)clearGapPair();
   selectedFolder=folder;followLatest=false;failedImage=null;
   renderDisplay();renderGallery();
 }
+function clearGapPair() {gapDetectionIds=[];gapResult=null;gapError='';gapPending=false;gapTicket++;}
 function renderSelectedChanges(run) {
   const container=$('selected-changes');container.replaceChildren();
   const changes=run?.change_log?.changes;
@@ -111,14 +114,14 @@ async function loadInspection(run) {
     if(!Array.isArray(data.detections)||data.run_id!==run.folder||!(data.width>0&&data.height>0))throw Error('Invalid detection data.');
     inspectionData=data;
   }catch(error){if(ticket===inspectionTicket){inspectionError=error.message;if(!error.message.includes('older picture'))inspectionKey='';}}
-  finally{if(ticket===inspectionTicket){inspectionLoading=false;renderInspector();}}
+  finally{if(ticket===inspectionTicket){inspectionLoading=false;renderInspector();renderDepthChecker();}}
 }
 function chooseObject(id) {
   const item=visibleDetections().find(item=>item.id===id&&item.mask_available);if(!item)return;
   hitTicket++;selectedObjectId=id;inspectionError='';followLatest=false;failedImage=null;
   if(!overlapIds.includes(id))overlapIds=[];
   renderDisplay();
-  Array.from($('detection-list').children).find(button=>button.dataset.detectionId===String(id))?.focus({preventScroll:true});
+  Array.from($('detection-list').querySelectorAll('button[data-detection-id]')).find(button=>button.dataset.detectionId===String(id))?.focus({preventScroll:true});
 }
 function navigateObject(step) {
   const items=visibleDetections().filter(item=>item.mask_available);
@@ -127,7 +130,7 @@ function navigateObject(step) {
   const next=items[index<0?(step>0?0:items.length-1):(index+step+items.length)%items.length];
   const focusInList=$('detection-list').contains(document.activeElement);
   chooseObject(next.id);
-  const button=Array.from($('detection-list').children).find(value=>value.dataset.detectionId===String(next.id));
+  const button=Array.from($('detection-list').querySelectorAll('button[data-detection-id]')).find(value=>value.dataset.detectionId===String(next.id));
   if(focusInList)button?.focus({preventScroll:true});
   button?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
@@ -170,7 +173,90 @@ function renderInspector() {
     button.append(el('span','',value.category.replaceAll('_',' ')+' '+value.number),el('small','',Number.isFinite(value.score)?(value.score*100).toFixed(1)+'%':'—'));
     button.onclick=()=>chooseObject(value.id);list.append(button);
   }
-  if(focused)Array.from(list.children).find(button=>button.dataset.detectionId===focused)?.focus({preventScroll:true});
+  if(focused)Array.from(list.querySelectorAll('button[data-detection-id]')).find(button=>button.dataset.detectionId===focused)?.focus({preventScroll:true});
+}
+
+function renderGapTool() {
+  const status=$('gap-status'),measure=$('gap-measure');
+  $('gap-clear').hidden=!gapDetectionIds.length;
+  measure.disabled=gapDetectionIds.length!==2||gapPending;
+  measure.textContent=gapPending?'Measuring…':'Measure gap';
+  status.dataset.error=String(!!gapError);
+  if(gapPending)status.textContent='Calculating the visible 3D surface separation…';
+  else if(gapError)status.textContent=gapError;
+  else if(gapResult){
+    const amount=gapResult.gap_m>=1?`${gapResult.gap_m.toFixed(2)} m`:`${(gapResult.gap_m*100).toFixed(1)} cm`;
+    status.textContent=`Estimated surface gap: ${amount} · assumes ${gapResult.diagonal_fov_degrees}° diagonal FOV.`;
+  }else status.textContent=`${gapDetectionIds.length} of 2 objects selected.`;
+}
+
+function toggleGapObject(id) {
+  const items=inspectionData?.run_id===selectedRun()?.folder?inspectionData.detections:[];
+  if(!items.some(item=>item.id===id&&item.mask_available))return;
+  if(!gapDetectionIds.includes(id)&&gapDetectionIds.length>=2){gapError='Only two objects can be selected.';renderDepthChecker();return;}
+  gapDetectionIds=gapDetectionIds.includes(id)?gapDetectionIds.filter(value=>value!==id):[...gapDetectionIds,id];
+  gapResult=null;gapError='';gapPending=false;gapTicket++;renderDepthChecker();
+}
+
+async function measureGap() {
+  const run=selectedRun(),ids=[...gapDetectionIds];if(!run||ids.length!==2)return;
+  const ticket=++gapTicket;gapPending=true;gapError='';gapResult=null;renderGapTool();
+  try{
+    const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(60000)});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.detail||'The surface gap could not be measured.');
+    if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
+    gapResult=data;
+  }catch(error){if(ticket===gapTicket)gapError=error.name==='TimeoutError'?'Depth measurement timed out. Try again after depth processing finishes.':error.message;}
+  finally{if(ticket===gapTicket){gapPending=false;renderGapTool();}}
+}
+
+function renderDepthChecker() {
+  const run=selectedRun(),data=inspectionData?.run_id===run?.folder?inspectionData:null;
+  $('depth-capture-label').textContent=run?captureText(run):'No capture selected';
+  const image=$('depth-checker-image'),empty=$('depth-checker-empty');
+  const categories=Array.isArray(run?.mask_categories)?run.mask_categories:[];
+  const url=run?(run.mask_filterable?filteredMaskUrl(run,categories):run.overlay):null;
+  image.hidden=!url;empty.hidden=!!url;
+  if(url&&image.getAttribute('src')!==url)image.src=url;
+  empty.querySelector('h3').textContent=!run?'No capture selected':inspectionLoading?'Loading detections…':'Object masks unavailable';
+  empty.querySelector('p').textContent=!run?'Choose a picture in the archive.':inspectionLoading?'':'This capture has no individual SAM3 masks.';
+  const list=$('depth-object-list'),focused=document.activeElement?.dataset?.depthObjectId;
+  list.replaceChildren();
+  const items=data?.detections.filter(item=>item.mask_available)||[];
+  $('depth-object-empty').hidden=items.length>0||inspectionLoading||!run;
+  $('depth-object-empty').textContent=inspectionError||'No individual SAM3 object masks are available for this capture.';
+  for(const item of items){
+    const button=el('button','depth-object-choice',`${item.category.replaceAll('_',' ')} ${item.number}`);
+    button.type='button';button.dataset.depthObjectId=String(item.id);button.setAttribute('aria-pressed',String(gapDetectionIds.includes(item.id)));
+    button.onclick=()=>toggleGapObject(item.id);list.append(button);
+  }
+  if(focused)Array.from(list.querySelectorAll('button[data-depth-object-id]')).find(button=>button.dataset.depthObjectId===focused)?.focus({preventScroll:true});
+  $('gap-measure').disabled=gapDetectionIds.length!==2||gapPending;
+  $('gap-measure').textContent=gapPending?'Measuring…':'Measure gap';
+  $('gap-clear').hidden=!gapDetectionIds.length;
+  renderGapTool();
+}
+
+async function selectDepthObjectAt(event) {
+  const run=selectedRun(),data=inspectionData;
+  if(!run||data?.run_id!==run.folder||!data.detections.some(item=>item.mask_available))return;
+  const box=event.currentTarget.getBoundingClientRect(),scale=Math.min(box.width/data.width,box.height/data.height);
+  const x=Math.floor((event.clientX-box.left-(box.width-data.width*scale)/2)/scale);
+  const y=Math.floor((event.clientY-box.top-(box.height-data.height*scale)/2)/scale);
+  if(x<0||y<0||x>=data.width||y>=data.height)return;
+  const query=new URLSearchParams({x:String(x),y:String(y)});
+  for(const category of new Set(data.detections.filter(item=>item.mask_available).map(item=>item.category)))query.append('categories',category);
+  const ticket=++gapTicket;gapError='';renderGapTool();
+  try{
+    const response=await fetch(`/api/detections/${encodeURIComponent(run.folder)}/hit?${query}`,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('The selected mask could not be located.');
+    const hit=await response.json();
+    if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
+    if(hit.selected_id===null)gapError='No detected object at that point.';
+    else toggleGapObject(hit.selected_id);
+  }catch(error){if(ticket===gapTicket)gapError=error.message;}
+  finally{if(ticket===gapTicket)renderDepthChecker();}
 }
 
 function renderDisplay() {
@@ -196,6 +282,7 @@ function renderDisplay() {
   renderSelectedChanges(run);
   renderMaskControls(run);
   renderInspector();
+  renderDepthChecker();
 }
 function renderGallery() {
   const grid=$('image-grid'), focusedFolder=document.activeElement?.dataset?.folder;
@@ -368,7 +455,7 @@ async function fetchOccupancy() {
 }
 function changeObservationDay(day) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day>roomToday)return;
-  selectedDay=day;followToday=day===roomToday;selectedObservationTime=null;observationCaptureRequest++;occupancyData=null;occupancySignature='';captureRequest++;currentRuns=[];selectedFolder=null;capturesConnected=false;failedImage=null;renderDisplay();renderGallery();renderOccupancy();refresh();
+  clearGapPair();selectedDay=day;followToday=day===roomToday;selectedObservationTime=null;observationCaptureRequest++;occupancyData=null;occupancySignature='';captureRequest++;currentRuns=[];selectedFolder=null;capturesConnected=false;failedImage=null;renderDisplay();renderGallery();renderOccupancy();refresh();
 }
 function offsetObservationDay(offset){if(!selectedDay)return;const value=new Date(selectedDay+'T12:00:00Z');value.setUTCDate(value.getUTCDate()+offset);changeObservationDay(value.toISOString().slice(0,10));}
 $('occupancy-date').onchange=event=>changeObservationDay(event.target.value);
@@ -404,7 +491,7 @@ async function fetchRuns() {
     const changed=JSON.stringify(runs)!==JSON.stringify(currentRuns)||!capturesConnected;
     currentRuns=runs;capturesConnected=true;
     const list=visibleRuns();
-    if(followLatest||!list.some(r=>r.folder===selectedFolder)){selectedFolder=list[0]?.folder||null;failedImage=null;}
+    if(followLatest||!list.some(r=>r.folder===selectedFolder)){const previous=selectedFolder;selectedFolder=list[0]?.folder||null;if(previous!==selectedFolder)clearGapPair();failedImage=null;}
     renderDisplay();if(changed){renderGallery();if(occupancyData)renderObservationTable();}
     if(data.preview)$('demo-notice').hidden=false;
   }catch{if(request!==captureRequest||requestedDay!==selectedDay)return;capturesConnected=false;if(!currentRuns.length)renderGallery();}
@@ -467,8 +554,8 @@ async function refresh(){const button=$('refresh-btn');button.disabled=true;try{
 async function poll(){if(!document.hidden)await refresh();setTimeout(poll,5000);}
 $('refresh-btn').onclick=refresh;
 $('original-btn').onclick=()=>setView('original');$('overlay-btn').onclick=()=>setView('overlay');
-$('changes-filter').onchange=event=>{changesOnly=event.target.checked;const list=visibleRuns();if(!list.some(r=>r.folder===selectedFolder))selectedFolder=list[0]?.folder||null;renderDisplay();renderGallery();};
-$('latest-btn').onclick=()=>{followLatest=true;selectedFolder=visibleRuns()[0]?.folder||null;failedImage=null;renderDisplay();renderGallery();};
+$('changes-filter').onchange=event=>{changesOnly=event.target.checked;const list=visibleRuns(),previous=selectedFolder;if(!list.some(r=>r.folder===selectedFolder))selectedFolder=list[0]?.folder||null;if(previous!==selectedFolder)clearGapPair();renderDisplay();renderGallery();};
+$('latest-btn').onclick=()=>{followLatest=true;const previous=selectedFolder;selectedFolder=visibleRuns()[0]?.folder||null;if(previous!==selectedFolder)clearGapPair();failedImage=null;renderDisplay();renderGallery();};
 function navigate(step){const list=visibleRuns(),i=list.findIndex(r=>r.folder===selectedFolder),next=list[i+step];if(next)selectCapture(next.folder);}
 $('prev-btn').onclick=()=>navigate(-1);$('next-btn').onclick=()=>navigate(1);
 $('featured-image').onerror=()=>{failedImage=imageForRun(selectedRun());renderDisplay();};
@@ -486,6 +573,9 @@ function updateDashboardNav() {
 }
 window.addEventListener('hashchange',updateDashboardNav);updateDashboardNav();
 $('clear-object').onclick=()=>{selectedObjectId=null;inspectionError='';overlapIds=[];hitTicket++;failedImage=null;renderDisplay();};
+$('gap-clear').onclick=()=>{clearGapPair();renderDepthChecker();};
+$('gap-measure').onclick=measureGap;
+$('depth-checker-image').onclick=selectDepthObjectAt;
 $('featured-image').onclick=async event=>{
   const run=selectedRun(),data=inspectionData;
   if(!run||data?.run_id!==run.folder||!visibleDetections().length)return;

@@ -164,6 +164,7 @@ __pycache__/
 !/Jarvis-Web/backend/server.py
 !/Jarvis-Web/tests/test_history.py
 !/Jarvis-Web/tests/test_masks.py
+!/Jarvis-Web/tests/test_depth_gap.py
 
 # Face privacy source and regression checks; model files remain private.
 !/Jarvis-Web/backend/face_privacy.py
@@ -171,3 +172,7 @@ __pycache__/
 
 # Synthetic live-view tests only; camera frames are not stored.
 !/Jarvis-Web/tests/test_live_view.py
+
+# Mission board page; board data is cached privately in the user state directory.
+!/Jarvis-Web/frontend/board.html
+!/Jarvis-Web/frontend/board.js

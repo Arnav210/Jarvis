@@ -100,6 +100,41 @@ Do not treat the SAM3 snapshot's NVIDIA packages as a hardware requirement for t
 the current inference wrapper requests CPU execution. Continuous CPU inference performance
 is not established by source checks.
 
+The website's `.venv-web` and the model's `da3_env` have different jobs. The website reads
+saved depth artifacts and does not import PyTorch or DA3. `da3_env` must contain the
+Depth Anything 3 package and is used by `depth_service.py` to generate those artifacts.
+Check it on the Mac mini with:
+
+```bash
+conda env list
+conda run -n da3_env python -c 'from depth_anything_3.api import DepthAnything3; print("DA3 ready")'
+```
+
+If the environment exists but the import fails, install the checked-out DA3 project into
+that environment using its upstream install instructions. If `da3_env` is absent, create
+the Python 3.12 environment first, then install DA3 there. The current WSL workspace does
+not have the recorded `da3_env`, which is why I could run synthetic tests but not model
+inference here.
+
+For a foreground smoke test on the Mac mini, run this from Terminal; it stays active and
+processes saved captures as they arrive:
+
+```bash
+cd "$HOME/Jarvis"
+JARVIS_CAMERA_DIAGONAL_FOV_DEGREES=90 "$HOME/miniconda3/envs/da3_env/bin/python" \
+  "$HOME/Jarvis/src/jarvis/vision/depth_service.py"
+```
+
+Wait for the model-loaded message and a capture to be processed. A successful run contains
+`Masks/runs/<capture>/depth_gap.npz`. Keep the depth service running, open the website, choose
+that capture in Archive, then use the Depth checker section. Stop the foreground test with
+Ctrl+C; for regular use, apply the same interpreter and FOV setting to the installed depth
+service's systemd environment and restart that service.
+
+The displayed gap is an estimate based on monocular metric depth and the configured FOV;
+calibrate the camera with a checkerboard if measurements need tighter accuracy. Older
+captures need to be processed by the depth service before they can be measured.
+
 The current SAM3 checkout contains local CPU compatibility edits. After checking out the
 recorded SAM3 revision on a fresh machine, inspect and apply the preserved patch:
 

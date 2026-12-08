@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 project_dir="${JARVIS_HOME:-$HOME/Jarvis}"
-speak="$HOME/.local/bin/jarvis-speak"
-speaker_python="$project_dir/.venv-speaker/bin/python"
-speaker_tool="$project_dir/src/jarvis/audio/jarvis_speaker.py"
 audio_device="${JARVIS_MIC_DEVICE:-pipewire}"
 
 if [[ $# -ne 1 ]]; then
@@ -21,33 +19,37 @@ case "${1,,}" in
 esac
 
 sample_dir="$project_dir/VoiceProfiles/samples/${name,,}"
-mkdir -p "$sample_dir"
-
-wake_was_active=false
-if systemctl --user is-active --quiet jarvis-wake.service; then
-  wake_was_active=true
-  systemctl --user stop jarvis-wake.service
+runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+exec 9>"$runtime_dir/jarvis-listen.lock"
+if ! flock -n 9; then
+  printf 'Jarvis is already recording. Try again when it finishes.\n' >&2
+  exit 1
 fi
 
+mkdir -p "$sample_dir"
+recording=$(mktemp "$sample_dir/.recording-XXXXXXXX")
+sample="$sample_dir/sample-$(date +%Y%m%d-%H%M%S)-${recording##*-}.wav"
+wake_was_active=false
+
 cleanup() {
+  rm -f -- "$recording"
   if [[ "$wake_was_active" == true ]]; then
     systemctl --user start jarvis-wake.service
   fi
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-printf 'Enrolling %s. Five samples will be recorded.\n' "$name"
-printf 'Use a normal voice and stand where you usually speak to Jarvis.\n'
+if systemctl --user is-active --quiet jarvis-wake.service; then
+  wake_was_active=true
+  systemctl --user stop jarvis-wake.service
+fi
 
-for sample in 1 2 3 4 5; do
-  printf '\nSample %s of 5: press Enter, then speak naturally for six seconds.\n' "$sample"
-  read -r
-  arecord -q --device "$audio_device" --duration 6 \
-    --format S16_LE --rate 16000 --channels 1 \
-    "$sample_dir/sample-${sample}.wav"
-  printf 'Saved sample %s.\n' "$sample"
-done
-
-"$speaker_python" "$speaker_tool" build "$name"
-"$speak" "$name voice profile enrolled."
-printf '%s is now enrolled.\n' "$name"
+printf 'Recording %s for ten seconds. Speak now.\n' "$name"
+timeout --foreground --kill-after=2s 15s arecord -q --device "$audio_device" --duration 10 \
+  --file-type wav --format S16_LE --rate 16000 --channels 1 "$recording"
+test -s "$recording"
+# Publish the complete file without overwriting any other sample.
+ln -- "$recording" "$sample"
+printf 'Saved %s\n' "$sample"

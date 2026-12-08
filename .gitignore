@@ -64,6 +64,7 @@
 !/bin/jarvis-speak
 !/bin/run_sam.sh
 !/bin/jarvis-log
+!/bin/jarvis-rfid-enroll
 
 # Live command console source and launcher
 !/bin/jarvis-status
@@ -140,6 +141,8 @@ __pycache__/
 !/src/jarvis/ui/*.py
 !/src/jarvis/recording/
 !/src/jarvis/recording/*.py
+!/src/jarvis/rfid/
+!/src/jarvis/rfid/*.py
 !/src/jarvis/__init__.py
 !/pyproject.toml
 !/depth_service.py

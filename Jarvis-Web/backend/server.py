@@ -9,6 +9,7 @@ import math
 import os
 import re
 import subprocess
+import sys
 from urllib.request import urlopen
 import time as clock_time
 from pathlib import Path
@@ -87,6 +88,30 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 @app.get("/")
 def read_root():
     return FileResponse(FRONTEND_DIR / "index.html")
+
+
+# Mission board: read-only GitHub project items, shared with the voice command.
+if str(JARVIS_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(JARVIS_DIR / "src"))
+from jarvis.assistant.mission_board import BoardError, board as mission_board, page_payload, failure_message, settings as board_settings
+
+BOARD_CACHE_SECONDS = 60
+
+
+@app.get("/board")
+def board_page():
+    return FileResponse(FRONTEND_DIR / "board.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/board")
+def board_data(refresh: bool = False):
+    headers = {"Cache-Control": "private, no-store"}
+    try:
+        data = mission_board(max_age=0 if refresh else BOARD_CACHE_SECONDS)
+    except BoardError as error:
+        return Response(json.dumps({"error": failure_message(error), "project_url": board_settings()["project_url"]}),
+                        status_code=503, media_type="application/json", headers=headers)
+    return Response(json.dumps(page_payload(data), ensure_ascii=False), media_type="application/json", headers=headers)
 
 
 # Live video reuses the existing loopback feed. It never opens hardware or records.

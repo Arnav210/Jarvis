@@ -22,10 +22,12 @@ import tempfile
 import time
 import wave
 from collections import deque
+from contextlib import closing
 from pathlib import Path
 from jarvis.ui.jarvis_status import emit as status_emit, runtime as status_runtime, open_window as open_status_window, attention as status_attention
 
 from jarvis.audio.jarvis_mic_meter import MicMeter
+from jarvis.audio.jarvis_early_speaker import CommandSpeaker
 from jarvis.audio.jarvis_manual_listen import manual_active
 
 import numpy as np
@@ -41,6 +43,7 @@ MIC_DEVICE = os.environ.get("JARVIS_MIC_DEVICE", "pipewire")
 THRESHOLD = float(os.environ.get("JARVIS_WAKE_THRESHOLD", "0.5"))
 FRAME_SAMPLES = 1280  # 80 ms of 16 kHz, signed 16-bit mono audio
 FRAME_BYTES = FRAME_SAMPLES * 2
+EARLY_VOICE_FRAMES = 12  # 0.96 seconds above the capture speech threshold
 COOLDOWN_SECONDS = float(os.environ.get("JARVIS_WAKE_COOLDOWN", "1.5"))
 COMMAND_PRE_ROLL_SECONDS = float(os.environ.get("JARVIS_COMMAND_PRE_ROLL", "1.2"))
 COMMAND_MAX_SECONDS = float(os.environ.get("JARVIS_COMMAND_MAX_SECONDS", "8"))
@@ -127,6 +130,7 @@ def read_frame(stream: object, deadline: float | None = None, reset_token: str |
 def capture_command(
     stream: object,
     pre_roll: tuple[bytes, ...],
+    speaker: CommandSpeaker | None = None,
     *,
     start_timeout: float = COMMAND_START_TIMEOUT,
     require_speech: bool = False,
@@ -145,6 +149,7 @@ def capture_command(
     reset_token = generation()
     new_frame_count = 0
     speech_frame_count = 0
+    voiced_frames = 0
     speech_seen = False
     silent_frame_count = 0
     deadline = time.monotonic() + 10.0
@@ -172,11 +177,15 @@ def capture_command(
             if rms >= COMMAND_RMS_THRESHOLD:
                 speech_seen = True
                 silent_frame_count = 0
+                voiced_frames += 1
+                if speaker is not None and voiced_frames == EARLY_VOICE_FRAMES:
+                    speaker.start_preview(frames[len(pre_roll):])
             elif speech_seen:
                 silent_frame_count += 1
             if speech_seen:
                 speech_frame_count += 1
-
+            if speaker is not None:
+                speaker.poll()
 
             if new_frame_count >= minimum_frames:
                 if speech_seen and silent_frame_count >= silence_frames_needed:
@@ -259,7 +268,7 @@ def is_end_session_phrase(text: str) -> bool:
     return bool(END_SESSION_PATTERN.search(normalize_transcript(text)))
 
 
-def capture_follow_up() -> Path | None:
+def capture_follow_up(speaker: CommandSpeaker) -> Path | None:
     global recorder
     recorder = start_recorder()
     if recorder.stdout is None:
@@ -271,6 +280,7 @@ def capture_follow_up() -> Path | None:
         return capture_command(
             recorder.stdout,
             (),
+            speaker,
             start_timeout=FOLLOW_UP_WAIT_SECONDS,
             require_speech=True,
             label="follow-up",
@@ -279,7 +289,7 @@ def capture_follow_up() -> Path | None:
         stop_recorder()
 
 
-def run_command_cycle(audio_path: Path) -> tuple[str, str]:
+def run_command_cycle(audio_path: Path, speaker: CommandSpeaker) -> tuple[str, str]:
     stop_recorder()
     runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
     descriptor, transcript_name = tempfile.mkstemp(
@@ -298,6 +308,11 @@ def run_command_cycle(audio_path: Path) -> tuple[str, str]:
     outcome = "error"
     transcript = ""
     try:
+        result = speaker.finish_prediction(audio_path)
+        if result:
+            environment["JARVIS_EARLY_SPEAKER_RESULT"] = result
+            if speaker.light_is_active():
+                environment["JARVIS_EARLY_LED_ACTIVE"] = "1"
         command = subprocess.Popen(
             [str(LISTEN_COMMAND)],
             env=environment,
@@ -355,21 +370,26 @@ def run_command_cycle(audio_path: Path) -> tuple[str, str]:
     return outcome, transcript
 
 
-def run_conversation(model: Model, first_audio: Path) -> None:
-    audio_path: Path | None = first_audio
+def run_conversation(model: Model, pre_roll: tuple[bytes, ...]) -> None:
     for turn in range(1, CONVERSATION_MAX_TURNS + 1):
-        outcome, transcript = run_command_cycle(audio_path)
+        with closing(CommandSpeaker(PROJECT)) as speaker:
+            if turn == 1:
+                audio_path = capture_command(recorder.stdout, pre_roll, speaker)
+            else:
+                audio_path = capture_follow_up(speaker)
+            if audio_path is None:
+                break
+            if not running:
+                audio_path.unlink(missing_ok=True)
+                break
+            outcome, transcript = run_command_cycle(audio_path, speaker)
         if not running or outcome != "completed":
             break
         if is_end_session_phrase(transcript):
             log("Conversation ended by spoken phrase")
             break
-        if turn >= CONVERSATION_MAX_TURNS:
-            log(f"Conversation reached the {CONVERSATION_MAX_TURNS}-turn limit")
-            break
-        audio_path = capture_follow_up()
-        if audio_path is None:
-            break
+    else:
+        log(f"Conversation reached the {CONVERSATION_MAX_TURNS}-turn limit")
 
     if hasattr(model, "reset"):
         model.reset()
@@ -416,18 +436,16 @@ def main() -> int:
             score = max((float(value) for value in predictions.values()), default=0.0)
             if score >= THRESHOLD and not manual_active():
                 log(f"Hey Jarvis detected (confidence {score:.2f})")
-                status_emit('listening', 'Wake phrase detected. Listening for one command.', result='running', started=str(time.time()), transcript='', reply='', speaker='Pending', attention='')
+                status_emit(
+                    'listening', 'Wake phrase detected. Listening for one command.',
+                    result='running', started=str(time.time()), transcript='', reply='',
+                    speaker='Pending', attention='',
+                )
                 try:
                     open_status_window()
                 except OSError:
                     pass
-                audio_path = capture_command(recorder.stdout, tuple(recent_audio))
-                if audio_path is None:
-                    break
-                if not running:
-                    audio_path.unlink(missing_ok=True)
-                    break
-                run_conversation(model, audio_path)
+                run_conversation(model, tuple(recent_audio))
                 break
 
         stop_recorder()

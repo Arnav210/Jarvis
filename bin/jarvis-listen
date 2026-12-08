@@ -140,15 +140,20 @@ printf 'Transcript: %s\n' "$transcript"
 speaker="Unknown"
 speaker_score="0.000"
 speaker_margin="0.000"
-if [[ -x "$speaker_python" && -f "$speaker_tool" ]]; then
-  speaker_result=$("$speaker_python" "$speaker_tool" identify "$command_audio" 2>/dev/null || true)
-  if [[ "$speaker_result" == *"|"* ]]; then
-    IFS='|' read -r speaker speaker_score speaker_margin <<< "$speaker_result"
-  fi
+response_led_speaker=""
+speaker_result="${JARVIS_EARLY_SPEAKER_RESULT:-}"
+if [[ -z "$speaker_result" && -x "$speaker_python" && -f "$speaker_tool" ]]; then
+  speaker_result=$("$speaker_python" "$speaker_tool" identify --response-color "$command_audio" 2>/dev/null || true)
+fi
+if [[ "$speaker_result" == *"|"* ]]; then
+  IFS='|' read -r speaker speaker_score speaker_margin response_led_speaker <<< "$speaker_result"
+fi
+if [[ "${JARVIS_EARLY_LED_ACTIVE:-}" == 1 ]]; then
+  response_led_speaker=""
 fi
 
 printf 'Speaker: %s (similarity %s, margin %s)\n' \
   "$speaker" "$speaker_score" "$speaker_margin"
 JARVIS_SPEAKER="$speaker" JARVIS_SPEAKER_SCORE="$speaker_score" \
-  JARVIS_SPEAKER_MARGIN="$speaker_margin" \
+  JARVIS_SPEAKER_MARGIN="$speaker_margin" JARVIS_RESPONSE_LED_SPEAKER="$response_led_speaker" \
   python3 "$router" "$transcript"

@@ -27,12 +27,22 @@ audio_file=$(mktemp --tmpdir="$runtime_dir" jarvis-speak.XXXXXX.wav)
 playback_file=$(mktemp --tmpdir="$runtime_dir" jarvis-playback.XXXXXX.wav)
 trap 'rm -f "$audio_file" "$playback_file"' EXIT
 
+play_audio() {
+    local speaker_python="$script_dir/.venv-speaker/bin/python"
+    local led_tool="$script_dir/src/jarvis/audio/jarvis_respeaker_led.py"
+    if [[ -n "${JARVIS_RESPONSE_LED_SPEAKER:-}" && -x "$speaker_python" && -f "$led_tool" ]]; then
+        "$speaker_python" "$led_tool" "$JARVIS_RESPONSE_LED_SPEAKER" pw-play --latency "$playback_latency" "$1"
+    else
+        pw-play --latency "$playback_latency" "$1"
+    fi
+}
+
 play_with_lead_in() {
     if ffmpeg -hide_banner -loglevel error -y -i "$audio_file" \
         -af "adelay=${lead_in_ms}:all=1" -ar 48000 -ac 2 -c:a pcm_s16le "$playback_file"; then
-        pw-play --latency "$playback_latency" "$playback_file"
+        play_audio "$playback_file"
     else
-        pw-play --latency "$playback_latency" "$audio_file"
+        play_audio "$audio_file"
     fi
 }
 

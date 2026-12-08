@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 
+from jarvis.audio.jarvis_respeaker_led import SPEAKER_COLORS
+
 
 PROJECT = Path.home() / "Jarvis"
 MODEL = Path(
@@ -37,7 +39,6 @@ ALLOWED = {
 }
 THRESHOLD = float(os.environ.get("JARVIS_SPEAKER_THRESHOLD", "0.70"))
 MIN_MARGIN = float(os.environ.get("JARVIS_SPEAKER_MARGIN", "0.10"))
-
 
 def extractor() -> sherpa_onnx.SpeakerEmbeddingExtractor:
     if not MODEL.is_file():
@@ -145,12 +146,12 @@ def load_profiles() -> list[tuple[str, np.ndarray, np.ndarray]]:
     return profiles
 
 
-def identify(path_value: str) -> int:
+def identify(path_value: str, *, response_color: bool = False) -> int:
     path = Path(path_value)
     profiles = load_profiles()
 
     if not profiles:
-        print("Unknown|0.000|0.000")
+        print("Unknown|0.000|0.000|" if response_color else "Unknown|0.000|0.000")
         return 0
 
     query = embedding(path, extractor())
@@ -162,7 +163,11 @@ def identify(path_value: str) -> int:
     name, score = max(scores, key=lambda item: item[1])
     runner_up = scores[1][1] if len(scores) > 1 else -1.0
     margin = score - runner_up
-    print(f"{name}|{score:.3f}|{margin:.3f}")
+    result = f"{name}|{score:.3f}|{margin:.3f}"
+    if response_color:
+        led_speaker = name if name in SPEAKER_COLORS else ""
+        result += f"|{led_speaker}"
+    print(result)
     return 0
 
 
@@ -234,6 +239,7 @@ def main() -> int:
     build.add_argument("name")
     identify_parser = subparsers.add_parser("identify")
     identify_parser.add_argument("wav")
+    identify_parser.add_argument("--response-color", action="store_true")
     subparsers.add_parser("list")
     subparsers.add_parser("calibrate")
     args = parser.parse_args()
@@ -241,7 +247,7 @@ def main() -> int:
     if args.command == "build":
         return build_profile(args.name)
     if args.command == "identify":
-        return identify(args.wav)
+        return identify(args.wav, response_color=args.response_color)
     if args.command == "calibrate":
         return calibrate()
     return list_profiles()

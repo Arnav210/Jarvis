@@ -8,20 +8,22 @@ if __package__ in (None, ""):
 import os
 import time
 import glob
+from pathlib import Path
 import cv2
 import torch
 import numpy as np
 from depth_anything_3.api import DepthAnything3
+from jarvis.vision.object_gap import metric_depth_from_model
 
-RUNS_DIR = "Masks/runs"
+RUNS_DIR = str(Path(__file__).resolve().parents[3] / "Masks" / "runs")
 EDGE_ERODE_PX = 3
 MIN_PIXELS = 15
-SAM3_CLASSES = ["bottle", "person", "chair", "laptop", "phone", "table", "screen"]
+DIAGONAL_FOV_DEGREES = float(os.environ.get("JARVIS_CAMERA_DIAGONAL_FOV_DEGREES", "90"))
 
 print("Initializing Depth-Anything-3 Service...", flush=True)
 device = torch.device("cpu")  # Switch to "cuda" if using a GPU
 print("Loading Depth Anything 3 model...", flush=True)
-model = DepthAnything3.from_pretrained("depth-anything/DA3-SMALL").to(device)
+model = DepthAnything3.from_pretrained("depth-anything/DA3Metric-Large").to(device)
 model.eval()
 print("Model loaded successfully. Watching for new runs...", flush=True)
 
@@ -58,11 +60,12 @@ def process_runs():
         if run_folder in processed_runs:
             continue
 
-        original_img_path = os.path.join(run_folder, "original.jpg")
+        original_candidates = sorted(glob.glob(os.path.join(run_folder, "original.*")))
+        original_img_path = original_candidates[0] if original_candidates else None
         raw_masks_dir = os.path.join(run_folder, "raw_masks")
 
         # Ensure SAM 3 has finished writing the files for this run
-        if not os.path.exists(original_img_path) or not os.path.exists(raw_masks_dir):
+        if not original_img_path or not os.path.exists(raw_masks_dir):
             continue
 
         print(f"\n[Service] New SAM 3 run detected: {run_folder}", flush=True)
@@ -72,26 +75,27 @@ def process_runs():
             print(f"Error: Could not read {original_img_path}")
             continue
 
-        # Run Depth Anything 3 metric depth inference automatically
+        # Convert DA3Metric's focal-relative output to metric depth and persist it
+        # so the web inspector can measure a selected pair without reloading DA3.
         print("Running Depth-Anything-3 inference...", flush=True)
-        with torch.no_grad():
-            prediction = model(image)
-
-        if isinstance(prediction, dict):
-            depth_map = prediction.get('depth', prediction.get('metric_depth'))
-        else:
-            depth_map = prediction
-
-        if torch.is_tensor(depth_map):
-            depth_map = depth_map.squeeze().cpu().numpy()
+        prediction = model.inference([original_img_path])
+        depth_map, intrinsics = metric_depth_from_model(
+            prediction.depth[0], DIAGONAL_FOV_DEGREES)
+        artifact = os.path.join(run_folder, "depth_gap.npz")
+        temporary = artifact + ".tmp"
+        with open(temporary, "wb") as stream:
+            np.savez_compressed(stream, depth=depth_map, intrinsics=intrinsics,
+                                diagonal_fov_degrees=DIAGONAL_FOV_DEGREES)
+        os.replace(temporary, artifact)
 
         # Process individual raw masks inside the run folder
         mask_paths = glob.glob(os.path.join(raw_masks_dir, "*.png"))
         for mask_path in mask_paths:
             mask_name = os.path.basename(mask_path)
             label, _, index = mask_name.rpartition("_")
-            if label not in SAM3_CLASSES or not index.isdigit():
+            if not label or not index.removesuffix(".png").isdigit():
                 continue
+            label, index = label, index.removesuffix(".png")
 
             mask = read_mask(mask_path)
             if mask is None:

@@ -196,6 +196,28 @@ dialog p {font-size:13px;color:var(--muted);margin-top:16px}
 .detection-choice small {font:11px var(--mono);color:var(--muted)}
 .detection-choice[aria-pressed=true] {background:#14485e;border-color:#69d5ed;color:var(--accent)}
 .detection-choice.at-click {border-bottom-color:var(--accent)}
+.depth-checker-panel {padding:24px}
+.depth-checker-layout {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:24px}
+.depth-checker-image-wrap {position:relative;display:grid;place-items:center;min-height:260px;aspect-ratio:16/9;overflow:hidden;background:#050b12;border:1px solid var(--line)}
+#depth-checker-image {width:100%;height:100%;object-fit:contain;cursor:crosshair}
+.depth-checker-image-wrap .empty-state {position:absolute;inset:0}
+.depth-checker-controls {min-width:0}
+.depth-object-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:300px;overflow:auto}
+.depth-object-choice {min-width:0;min-height:42px;padding:8px 10px;text-align:left;text-transform:capitalize}
+.depth-object-choice[aria-pressed=true] {color:var(--accent);background:var(--accent-surface);box-shadow:inset 0 -2px var(--accent)}
+#depth-object-empty {margin-top:12px}
+.gap-tool {margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.gap-tool-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gap-tool-heading h3 {margin:0;font-size:13px;font-weight:600}
+.gap-tool .panel-note {margin:8px 0 12px}
+.gap-tool [role=status][data-error=true] {color:var(--warning)}
+.depth-checker-panel .panel-heading {margin-bottom:18px}
+.depth-checker-panel .panel-heading>.panel-note {margin:0;text-align:right}
+@media (max-width:760px) {
+  .depth-checker-panel {padding:18px 16px}
+  .depth-checker-layout {grid-template-columns:1fr;gap:16px}
+  .depth-checker-image-wrap {min-height:180px}
+}
 .object-inspector-note {font-size:11px;color:var(--muted);line-height:1.7;margin-top:14px}
 img {-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 /* Control-room surfaces: structural light, quiet grid, and bracketed instruments. */

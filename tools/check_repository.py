@@ -42,6 +42,8 @@ WEB_SOURCE_PATHS = {
     'Jarvis-Web/tests/test_history.py',
     'Jarvis-Web/tests/test_masks.py',
     'Jarvis-Web/tests/test_live_view.py',
+    'Jarvis-Web/tests/test_depth_gap.py',
+    'Jarvis-Web/tests/test_object_rules.py',
 }
 
 

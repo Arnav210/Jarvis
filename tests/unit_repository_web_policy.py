@@ -11,7 +11,8 @@ spec.loader.exec_module(audit)
 class WebsiteSourcePolicyTests(unittest.TestCase):
     def test_reviewed_source_is_allowed(self):
         for path in ('frontend/index.html', 'frontend/app.js', 'frontend/style.css',
-                     'frontend/board.html', 'frontend/board.js', 'backend/server.py', 'tests/test_history.py', 'tests/test_masks.py'):
+                     'frontend/board.html', 'frontend/board.js', 'backend/server.py', 'tests/test_history.py', 'tests/test_masks.py',
+                     'tests/test_depth_gap.py', 'tests/test_object_rules.py'):
             with self.subTest(path=path):
                 self.assertFalse(audit.private_path('Jarvis-Web/' + path))
 

@@ -49,6 +49,48 @@ def ripple(data,now,outer):
         return outer*(now-started)/.65,'*'
     return None
 
+def wake_eye_visible(data, state):
+    return state in {'listening', 'processing', 'speaking'} and bool(data.get('wake_direction'))
+
+
+def wake_angle(data, state):
+    if not wake_eye_visible(data, state):
+        return None
+    angle = number(data, 'wake_direction', -1)
+    return angle if 0 <= angle < 360 else None
+
+
+def eye_offset(angle):
+    # Seeed's top view has 0 at the bottom and 90 on the left.
+    radians = math.radians(angle)
+    return -math.sin(radians), math.cos(radians)
+
+
+def eye_sprite(angle):
+    rows = [
+        "       _________       ",
+        "    .-'         '-.    ",
+        "  .'               '.  ",
+        " <                   > ",
+        "  '.               .'  ",
+        "    '-._________.-'    ",
+    ]
+    dx, dy = (0, 0) if angle is None else eye_offset(angle)
+    x = len(rows[0]) // 2 + round(6 * dx)
+    y = 3 + round(dy)
+    rows[y] = rows[y][:x-1] + '(●)' + rows[y][x+2:]
+    return rows
+
+
+def compact_eye(angle):
+    if angle is None:
+        return '‹  ●  ›'
+    dx, _ = eye_offset(angle)
+    position = 2 + round(dx * 2)
+    arrow = ('↓', '↙', '←', '↖', '↑', '↗', '→', '↘')[int((angle + 22.5) // 45) % 8]
+    return '‹' + ' ' * position + '●' + ' ' * (4 - position) + f'›  {arrow} {int(angle)}°'
+
+
 def reactor_lines(data,now=None,large=True,state=None):
     now=time.time() if now is None else now
     state=state or state_of(data)
@@ -96,13 +138,20 @@ def reactor_lines(data,now=None,large=True,state=None):
         grid.append(row)
     cy=rows//2
     labels=[(cy-2,'   /---------\\   '),(cy-1,'  /           \\  '),(cy,'<    JARVIS     >'),(cy+1,'  \\           /  '),(cy+2,'   \\---------/   ')] if large else [(cy-1,' /---\\ '),(cy,'| JARVIS |'),(cy+1,' \\---/ ')]
+    angle = wake_angle(data, state)
+    show_eye = wake_eye_visible(data, state)
+    if show_eye:
+        labels = list(enumerate(eye_sprite(angle), start=cy-3))
     for y,label in labels:
         start=(cols-len(label))//2
         grid[y][start:start+len(label)]=label
     captions={'standby':'WAITING FOR HEY JARVIS','listening':'LISTENING FOR COMMAND','processing':'WORKING ON RESPONSE','speaking':'DELIVERING RESPONSE','attention':'CHECK MESSAGE ON LEFT'}
     title='COMPLETE' if flourish else state.upper()
     if state=='processing':title+='.'*(1+int(now*2)%3)
-    lines=[('ARC REACTOR'.center(cols),1),('LOCAL INTELLIGENCE'.center(cols),3),('',0)]
+    subtitle = 'LOCAL INTELLIGENCE'
+    if show_eye:
+        subtitle = 'VOICE DIRECTION' if angle is None else f'VOICE DIRECTION · {int(angle)}°'
+    lines=[('ARC REACTOR'.center(cols),1),(subtitle.center(cols),3),('',0)]
     for y,row in enumerate(grid):
         style=1
         if state=='standby' and not flourish:style=1 if abs(y-cy)<=2 and breath>.55 else 5

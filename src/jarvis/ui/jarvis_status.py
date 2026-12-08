@@ -259,7 +259,12 @@ def run_listen(script, args, window=True, manual=False):
         path.unlink(missing_ok=True)
         os.environ['JARVIS_STATUS_FILE'] = str(path)
         env['JARVIS_STATUS_FILE'] = str(path)
-        emit('starting', 'Command triggered. Preparing the microphone pipeline.', started=str(time.time()), transcript='', reply='', speaker='Pending', result='running', attention='')
+        emit(
+            'starting', 'Command triggered. Preparing the microphone pipeline.',
+            started=str(time.time()), transcript='', reply='', speaker='Pending',
+            result='running', attention='',
+            wake_direction=env.get('JARVIS_WAKE_DIRECTION', ''),
+        )
         if window:
             try:
                 open_window()

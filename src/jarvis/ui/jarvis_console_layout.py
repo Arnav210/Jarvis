@@ -12,6 +12,7 @@ import textwrap
 import time
 import unicodedata
 from jarvis.ui.jarvis_remarks import current_remark
+from jarvis.ui.jarvis_reactor import compact_eye, wake_angle, wake_eye_visible
 from jarvis.audio.jarvis_mic_meter import meter_lines
 from jarvis.ui.jarvis_idle_drone import overlay as idle_drone_overlay
 from jarvis.ui.jarvis_halloween import active as halloween_active, frame as halloween_frame
@@ -255,6 +256,8 @@ def compose(data,music,w,h,activity,reactor,now=None,scroll=0,diagnostics=False)
         result.append((row,col,fit(text,limit),style,limit))
     put(0,origin,'J A R V I S  /  LIVE COMMAND CONSOLE',glow or 1,width)
     label,color=status_line(data,activity,now);put(2,origin,label,color,width)
+    if not side and wake_eye_visible(data, activity):
+        put(3,origin,compact_eye(wake_angle(data, activity)),1,width)
     left_limit=h-2 if side else max(4,h-5)
     body=left_lines(data,max(8,left),activity,elapsed_seconds(data,now),scroll,diagnostics,now)
     if not side and h<30:

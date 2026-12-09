@@ -9,11 +9,16 @@ import math
 import os
 import re
 import subprocess
+import sys
 from urllib.request import urlopen
 import time as clock_time
 from pathlib import Path
+from pydantic import BaseModel, StrictInt
 
-from fastapi import FastAPI, HTTPException, Query
+import hmac
+import sys
+from fastapi import FastAPI, Header, HTTPException, Query
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
@@ -26,6 +31,10 @@ IMAGE_PRIVACY_VERSION = "faces-v1" if FACE_BLUR_ENABLED else "unblurred-v1"
 FACE_PRIVACY = FacePrivacy()
 PRIVACY_HEADERS = {"Cache-Control": "private, no-store", "X-Privacy-Mode": IMAGE_PRIVACY_VERSION, "X-Content-Type-Options": "nosniff"}
 
+
+class DepthGapRequest(BaseModel):
+    detection_ids: list[StrictInt]
+
 app = FastAPI()
 # Preserve the existing dashboard access configuration.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
@@ -37,6 +46,9 @@ onboarding.install(app)
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 JARVIS_DIR = BASE_DIR.parent
+if str(JARVIS_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(JARVIS_DIR / "src"))
+from jarvis.rfid import tag_store
 RUNS_DIR = JARVIS_DIR / "Masks" / "runs"
 MONITOR_DIR = JARVIS_DIR / "object_monitor" / "object_monitor"
 SAM3_SOURCE = JARVIS_DIR / "src" / "jarvis" / "vision" / "sam3_process.py"
@@ -91,6 +103,30 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 @app.get("/")
 def read_root():
     return FileResponse(FRONTEND_DIR / "index.html")
+
+
+# Mission board: read-only GitHub project items, shared with the voice command.
+if str(JARVIS_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(JARVIS_DIR / "src"))
+from jarvis.assistant.mission_board import BoardError, board as mission_board, page_payload, failure_message, settings as board_settings
+
+BOARD_CACHE_SECONDS = 60
+
+
+@app.get("/board")
+def board_page():
+    return FileResponse(FRONTEND_DIR / "board.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/board")
+def board_data(refresh: bool = False):
+    headers = {"Cache-Control": "private, no-store"}
+    try:
+        data = mission_board(max_age=0 if refresh else BOARD_CACHE_SECONDS)
+    except BoardError as error:
+        return Response(json.dumps({"error": failure_message(error), "project_url": board_settings()["project_url"]}),
+                        status_code=503, media_type="application/json", headers=headers)
+    return Response(json.dumps(page_payload(data), ensure_ascii=False), media_type="application/json", headers=headers)
 
 
 # Live video reuses the existing loopback feed. It never opens hardware or records.
@@ -767,3 +803,80 @@ def highlight_detection(run_id: str, detection_id: int):
         return privacy_image_response(canvas, original)
     except (OSError, ValueError) as error:
         raise HTTPException(409, 'The selected mask could not be highlighted') from error
+
+
+@app.post('/api/depth-gap/{run_id}')
+def measure_depth_gap(run_id: str, request: DepthGapRequest):
+    ids = request.detection_ids
+    if len(ids) != 2 or ids[0] == ids[1] or any(value < 0 for value in ids):
+        raise HTTPException(400, 'Choose exactly two different detected objects')
+    folder, manifest, original, size, detections = inspection_capture(run_id)
+    available = {value['id']: value for value in detections if value['mask_available']}
+    if any(value not in available for value in ids):
+        raise HTTPException(409, 'One selected object has no saved mask')
+    artifact_path = inside_file(folder, 'depth_gap.npz')
+    if artifact_path is None:
+        raise HTTPException(409, 'Metric depth is not ready for this capture yet')
+
+    try:
+        import numpy as np
+        from jarvis.vision.object_gap import surface_gap
+
+        with np.load(artifact_path, allow_pickle=False) as artifact:
+            depth = np.asarray(artifact['depth'], dtype=np.float32)
+            intrinsics = np.asarray(artifact['intrinsics'], dtype=np.float64)
+            diagonal_fov = float(artifact['diagonal_fov_degrees'])
+        if depth.ndim != 2 or depth.size == 0:
+            raise ValueError('Saved depth map is empty')
+
+        masks = []
+        for detection_id in ids:
+            mask = inspection_mask(folder, manifest['detections'][detection_id], size)
+            mask = mask.resize((depth.shape[1], depth.shape[0]), Image.Resampling.NEAREST)
+            masks.append(np.asarray(mask, dtype=np.uint8) > 0)
+        result = surface_gap(depth, masks[0], masks[1], intrinsics)
+    except HTTPException:
+        raise
+    except (ImportError, KeyError, OSError, TypeError, ValueError) as error:
+        raise HTTPException(409, 'Metric depth data is unavailable or invalid') from error
+
+    return {
+        'run_id': run_id,
+        'objects': [{'id': value, 'category': available[value]['category'],
+                     'number': available[value]['number']} for value in ids],
+        **result,
+        'diagonal_fov_degrees': diagonal_fov,
+        'estimate': True,
+    }
+
+
+class RfidScanRequest(BaseModel):
+    tag_uid: str
+    occurred_at: str | None = None
+    event_id: str | None = None
+    room_id: int | None = None
+    device_id: str | None = None
+
+
+@app.post("/api/rfid/scan")
+def post_rfid_scan(scan: RfidScanRequest, x_api_key: str | None = Header(default=None)):
+    expected = os.environ.get("JARVIS_RFID_API_KEY", "").strip()
+    if not expected:
+        raise HTTPException(503, "RFID API key is not configured on Jarvis")
+    if not x_api_key or not hmac.compare_digest(x_api_key, expected):
+        raise HTTPException(401, "Invalid or missing X-API-Key")
+    try:
+        return tag_store.record_tap(
+            scan.tag_uid,
+            occurred_at=scan.occurred_at,
+            event_id=scan.event_id,
+            room_id=scan.room_id,
+            device_id=scan.device_id,
+        )
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.get("/api/rfid/status")
+def get_rfid_status():
+    return tag_store.get_status()

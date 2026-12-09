@@ -64,6 +64,7 @@
 !/bin/jarvis-speak
 !/bin/run_sam.sh
 !/bin/jarvis-log
+!/bin/jarvis-rfid-enroll
 
 # Live command console source and launcher
 !/bin/jarvis-status
@@ -140,6 +141,8 @@ __pycache__/
 !/src/jarvis/ui/*.py
 !/src/jarvis/recording/
 !/src/jarvis/recording/*.py
+!/src/jarvis/rfid/
+!/src/jarvis/rfid/*.py
 !/src/jarvis/__init__.py
 !/pyproject.toml
 !/depth_service.py
@@ -164,6 +167,7 @@ __pycache__/
 !/Jarvis-Web/backend/server.py
 !/Jarvis-Web/tests/test_history.py
 !/Jarvis-Web/tests/test_masks.py
+!/Jarvis-Web/tests/test_depth_gap.py
 
 # Face privacy source and regression checks; model files remain private.
 !/Jarvis-Web/backend/face_privacy.py
@@ -205,3 +209,6 @@ __pycache__/
 !/Jarvis-Web/frontend/vendor/xterm/LICENSE
 !/Jarvis-Web/frontend/vendor/xterm/README.md
 !/Jarvis-Web/tests/test_linux_lab.py
+# Mission board page; board data is cached privately in the user state directory.
+!/Jarvis-Web/frontend/board.html
+!/Jarvis-Web/frontend/board.js

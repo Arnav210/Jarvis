@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_dir="${JARVIS_HOME:-$HOME/Jarvis}"
+if [[ ! -f "$project_dir/src/jarvis/rfid/tag_store.py" ]]; then
+  script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+  project_dir="$script_dir"
+fi
+
+if [[ "${1:-}" == "--list" ]]; then
+  exec python3 "$project_dir/src/jarvis/rfid/tag_store.py" --list
+elif [[ $# -eq 2 ]]; then
+  exec python3 "$project_dir/src/jarvis/rfid/tag_store.py" --register "$1" "$2"
+else
+  printf 'Usage:\n  jarvis-rfid-enroll <tag_uid> <name>\n  jarvis-rfid-enroll --list\n' >&2
+  exit 2
+fi

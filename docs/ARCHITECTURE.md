@@ -33,7 +33,9 @@ JPEG writes and invokes `sam3_process.py` in the dedicated SAM3 environment. Com
 results are stored under `Masks/runs/`, with `Masks/latest` identifying the newest run.
 `object_monitor/object_monitor/object_monitor.py` compares observations with local state.
 
-Optional `depth_service.py` and `measure_photo.py` use Depth Anything 3.
+Optional `depth_service.py` and `measure_photo.py` use Depth Anything 3. The depth
+service stores a metric depth map per processed capture; the archive inspector can
+combine two saved masks with that map to estimate their visible 3D surface gap.
 `gesture_controller.py`, `gesture_analyzer.py`, `mediapipe_tracker.py`, and `config.py`
 implement camera-based gesture control. These are separate optional components, not
 requirements for running the source regression checks.

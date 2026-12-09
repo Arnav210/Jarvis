@@ -1,5 +1,32 @@
 # Operations
 
+## RFID reader API
+
+`jarvis-rfid-api.service` is a minimal authenticated listener for a remote
+Raspberry Pi reader. It exposes only `/api/rfid/scan` and `/api/rfid/status`;
+both require the `X-API-Key` configured by `JARVIS_RFID_API_KEY`. Keep the
+vision dashboard on its private interface instead of exposing it to the LAN.
+
+Install the service template under `~/.config/systemd/user/`, then set
+`JARVIS_RFID_API_KEY`, `JARVIS_RFID_BIND`, and `JARVIS_RFID_PORT` in the
+private `~/.config/jarvis/jarvis.env` file. The safe default bind address is
+`127.0.0.1`; select a LAN interface explicitly for a remote reader.
+
+```bash
+cp systemd/user/jarvis-rfid-api.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now jarvis-rfid-api.service
+```
+
+Check it without disclosing the key in shell history by loading the private
+environment file first:
+
+```bash
+set -a; source ~/.config/jarvis/jarvis.env; set +a
+curl -H "X-API-Key: $JARVIS_RFID_API_KEY" \
+  "http://${JARVIS_RFID_BIND}:${JARVIS_RFID_PORT}/api/rfid/status"
+```
+
 These checks are silent and read-only.
 
 ```bash

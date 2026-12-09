@@ -1,0 +1,19 @@
+[Unit]
+Description=Jarvis authenticated RFID API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+WorkingDirectory=%h/Jarvis
+Environment=JARVIS_RFID_BIND=127.0.0.1
+Environment=JARVIS_RFID_PORT=8001
+EnvironmentFile=-%h/.config/jarvis/jarvis.env
+ExecStart=%h/miniconda3/bin/python3.14 -m uvicorn jarvis.rfid.api_server:app --app-dir %h/Jarvis/src --host ${JARVIS_RFID_BIND} --port ${JARVIS_RFID_PORT}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

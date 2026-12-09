@@ -16,7 +16,10 @@ import time as clock_time
 from pathlib import Path
 from pydantic import BaseModel, StrictInt
 
-from fastapi import FastAPI, HTTPException, Query
+import hmac
+import sys
+from fastapi import FastAPI, Header, HTTPException, Query
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
@@ -40,6 +43,9 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 JARVIS_DIR = BASE_DIR.parent
+if str(JARVIS_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(JARVIS_DIR / "src"))
+from jarvis.rfid import tag_store
 RUNS_DIR = JARVIS_DIR / "Masks" / "runs"
 MONITOR_DIR = JARVIS_DIR / "object_monitor" / "object_monitor"
 SAM3_SOURCE = JARVIS_DIR / "src" / "jarvis" / "vision" / "sam3_process.py"
@@ -840,3 +846,35 @@ def measure_depth_gap(run_id: str, request: DepthGapRequest):
         'diagonal_fov_degrees': diagonal_fov,
         'estimate': True,
     }
+
+
+class RfidScanRequest(BaseModel):
+    tag_uid: str
+    occurred_at: str | None = None
+    event_id: str | None = None
+    room_id: int | None = None
+    device_id: str | None = None
+
+
+@app.post("/api/rfid/scan")
+def post_rfid_scan(scan: RfidScanRequest, x_api_key: str | None = Header(default=None)):
+    expected = os.environ.get("JARVIS_RFID_API_KEY", "").strip()
+    if not expected:
+        raise HTTPException(503, "RFID API key is not configured on Jarvis")
+    if not x_api_key or not hmac.compare_digest(x_api_key, expected):
+        raise HTTPException(401, "Invalid or missing X-API-Key")
+    try:
+        return tag_store.record_tap(
+            scan.tag_uid,
+            occurred_at=scan.occurred_at,
+            event_id=scan.event_id,
+            room_id=scan.room_id,
+            device_id=scan.device_id,
+        )
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.get("/api/rfid/status")
+def get_rfid_status():
+    return tag_store.get_status()

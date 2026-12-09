@@ -1,4 +1,4 @@
-"""Declarative Jarvis onboarding journey: six missions of small activities.
+"""Declarative Jarvis onboarding journey: eight missions of small activities.
 
 Content editors change this file; the API and validators read it. Mission and
 activity ids are stable identifiers stored in progress records, so rename them
@@ -15,9 +15,15 @@ Activity kinds
   archive  open, view, select, or filter sample captures,  private: expect, answers, feedback
            optionally followed by questions
   compare  compare two sample captures, then answer        private: answers, feedback
+  shell    Linux Lab: work in a real sandboxed terminal,     private: check, answers, feedback
+           then answer (graded by linux_lab.check)
+
+Linux Lab text may use {project} and {home}; they become the configured
+project folder and home folder inside the sandbox.
 """
 from __future__ import annotations
 
+import linux_lab_workspace as lab_workspace
 import onboarding_fixtures as fixtures
 
 # Training songs are fictional so a correct answer can never be mistaken for a
@@ -57,6 +63,14 @@ PREVIEW = {
     'captures': list(reversed(PREVIEW_DAY)),
 }
 
+KINDS = [
+    {'id': 'bash', 'label': 'Bash command'},
+    {'id': 'voice', 'label': 'Jarvis voice command'},
+    {'id': 'website', 'label': 'Website control'},
+    {'id': 'none', 'label': 'Not a program here'},
+]
+LAB_LATEST = lab_workspace.SAMPLE_REPORT
+
 MISSIONS = [
     {
         'id': 'explore',
@@ -95,6 +109,81 @@ MISSIONS = [
                 },
                 'hints': ['Bars are in time order, left to right, one every 10 minutes.',
                           'A blank slot means that photo has no people count yet, not zero people.'],
+            },
+        ],
+    },
+    {
+        'id': 'linux-basics',
+        'title': 'Linux Lab: find your way',
+        'lab': True,
+        'summary': 'Move around the Jarvis folders and find code from a real terminal.',
+        'tasks': [
+            {
+                'id': 'linux-basics.root', 'kind': 'shell', 'lab': 1, 'title': 'Where am I?',
+                'goal': 'pwd prints the folder you are in, ls lists what is inside, and cd moves you to another folder.',
+                'example': 'pwd\nls\ncd Jarvis',
+                'instruction': 'Go to the Jarvis project folder, {project}.',
+                'check': {'cwd': '', 'where': 'This asks for the Jarvis project folder.'},
+                'hints': ['The terminal starts in your home folder, {home}. Run ls to see Jarvis in it.',
+                          'On the classroom computer the project is /home/toby/Jarvis. In your own copy it is wherever you cloned it. Here it is {project}.',
+                          'cd on its own always takes you back home.'],
+            },
+            {
+                'id': 'linux-basics.frontend', 'kind': 'shell', 'lab': 1, 'title': 'Find the dashboard code',
+                'goal': 'The website code is in Jarvis-Web: the server in backend, the page and its JavaScript in frontend.',
+                'example': 'cd Jarvis-Web\nls',
+                'instruction': 'Go to the folder that contains the dashboard JavaScript, app.js.',
+                'check': {'cwd': 'Jarvis-Web/frontend', 'where': 'app.js isn’t in this folder.'},
+                'hints': ['Run ls in each folder to decide where to go next.',
+                          'Press Tab to finish a folder name for you.',
+                          'From the project folder, find . -name app.js prints where it is.'],
+            },
+            {
+                'id': 'linux-basics.relative', 'kind': 'shell', 'lab': 1, 'title': 'Relative and absolute',
+                'goal': 'An absolute path starts with / and works from anywhere. A relative path starts where you are, and .. means the folder above.',
+                'example': 'cd ../backend\npwd',
+                'instruction': 'From frontend, go to the backend folder beside it using a relative path. Then type its absolute path.',
+                'check': {'cwd': 'Jarvis-Web/backend', 'where': 'This asks for the backend folder in Jarvis-Web.',
+                          'values': {'absolute': 'backend_path'}},
+                'fields': [{'id': 'absolute', 'label': 'Absolute path of this folder', 'input': 'text', 'placeholder': '/home/…'}],
+                'feedback': {'absolute': {'wrong': 'An absolute path starts with / . Type exactly what pwd prints.'}},
+                'hints': ['../backend means: up one folder, then into backend.', 'pwd prints the absolute path.'],
+            },
+            {
+                'id': 'linux-basics.find', 'kind': 'shell', 'lab': 2, 'title': 'Find a file',
+                'goal': 'find searches folders for files. -name matches the file name, -type f means files only, and -not -path skips matches such as old backups.',
+                'example': "cd {project}\nfind . -type f -name object_monitor.py -not -path '*/backups/*'",
+                'instruction': 'Find the object monitor script Jarvis runs today, and type its path.',
+                'check': {'values': {'path': 'monitor_path'}},
+                'fields': [{'id': 'path', 'label': 'Path of object_monitor.py', 'input': 'text', 'placeholder': './…'}],
+                'feedback': {'path': {
+                    'wrong': 'Type the path find prints when backups are skipped.',
+                    'object_monitor/backups/object_monitor.py': 'That is an old backup copy. Add -not -path \'*/backups/*\' to skip it.',
+                    'object_monitor/object_monitor/object_monitor.py': 'Older notes used that path, but the script moved. Type what find prints.'}},
+                'hints': ['Run find once without -not -path to see the old backup copy as well.',
+                          'Older notes mention object_monitor/object_monitor/object_monitor.py. That folder now holds only the monitor’s saved state.'],
+            },
+            {
+                'id': 'linux-basics.grep', 'kind': 'shell', 'lab': 2, 'title': 'Search inside files',
+                'goal': 'grep prints the lines that match a pattern. -n adds line numbers, and -E lets | mean “or”.',
+                'example': "grep -nE 'changes.json|previous_capture|RUN_EVENTS' src/jarvis/vision/object_monitor.py\n"
+                           "grep -nE 'changes.json|change_log|object-monitor' Jarvis-Web/backend/server.py",
+                'instruction': 'Find where the website backend reads a capture’s change report, changes.json. Type one line number.',
+                'check': {'values': {'line': 'report_reads'}},
+                'fields': [{'id': 'line', 'label': 'Line number in server.py', 'input': 'number'}],
+                'feedback': {'line': {'wrong': 'Pick a server.py line that reads changes.json: it calls read_text or saved_json on it.'}},
+                'hints': ['Run grep from the project folder, or give the whole path to server.py.',
+                          'The object monitor writes changes.json; server.py reads it for the website.'],
+            },
+            {
+                'id': 'linux-basics.less', 'kind': 'shell', 'lab': 2, 'title': 'Read a long file',
+                'goal': 'less shows a file one screen at a time. Space goes down, b goes back, /word searches, n finds the next match, and q quits.',
+                'example': 'less Jarvis-Web/frontend/app.js',
+                'instruction': 'Open app.js in less and search for /api/latest. Which function asks the server for the daily captures? Quit less, then answer.',
+                'check': {'idle': True, 'values': {'function': 'latest_function'}},
+                'fields': [{'id': 'function', 'label': 'Function name', 'input': 'text'}],
+                'feedback': {'function': {'wrong': 'Look for the line starting with function just above the /api/latest match.'}},
+                'hints': ['Inside less, type /api/latest and press Enter.', 'Press q to quit less and get your prompt back.'],
             },
         ],
     },
@@ -251,6 +340,158 @@ MISSIONS = [
         ],
     },
     {
+        'id': 'linux-practice',
+        'title': 'Linux Lab: investigate and run',
+        'lab': True,
+        'summary': 'Read a saved capture, fix a Python script, and check Jarvis from the terminal.',
+        'tasks': [
+            {
+                'id': 'linux-practice.open', 'kind': 'shell', 'lab': 3, 'title': 'Open a capture folder',
+                'goal': 'Every analyzed photo gets a folder in Masks/runs, named for when it was taken. Masks/latest points to the newest. This day is a labeled training sample.',
+                'example': 'cd {project}/Masks/latest\nls\nls raw_masks | head',
+                'instruction': 'Go into the newest capture folder and list it. Which folder holds one black-and-white mask per detection?',
+                'check': {'cwd': 'Masks/runs/' + LAB_LATEST, 'where': 'This asks for the newest capture folder, Masks/latest.'},
+                'fields': [{'id': 'masks', 'label': 'One mask per detection', 'options': [
+                    {'id': 'raw_masks', 'label': 'raw_masks/'}, {'id': 'overlays', 'label': 'overlays/'},
+                    {'id': 'combined', 'label': 'combined_overlay.png'}]}],
+                'answers': {'masks': 'raw_masks'},
+                'feedback': {'masks': {
+                    'overlays': 'overlays/ has one picture per detection, with its outline drawn on the photo.',
+                    'combined': 'combined_overlay.png is a single picture with every detection drawn on it.'}},
+                'hints': ['original.jpg is the photo, manifest.json lists what SAM3 found, and changes.json is the object monitor’s report.',
+                          'Mask files are named after the prompt and its number in this picture, like chair_0.png.'],
+            },
+            {
+                'id': 'linux-practice.report', 'kind': 'shell', 'lab': 3, 'title': 'Read the change report',
+                'goal': 'changes.json is what the object monitor recorded for one capture. cat prints a whole file.',
+                'example': 'cat changes.json',
+                'instruction': 'Which object returned to its place, and how many new-object events are there?',
+                'check': {'values': {'returned': 'returned', 'new': 'new_count'}},
+                'fields': [{'id': 'returned', 'label': 'Returned object', 'input': 'text'},
+                           {'id': 'new', 'label': 'New-object events', 'input': 'number'}],
+                'feedback': {'returned': {'wrong': 'Look for RETURNED TO DESIGNATED LOCATION.'},
+                             'new': {'wrong': 'Count only events whose "event" is "new_object", not every change.'}},
+                'hints': ['Each change has an "event" type and a "message".',
+                          'grep -c new_object changes.json counts the lines that mention new_object.'],
+            },
+            {
+                'id': 'linux-practice.previous', 'kind': 'shell', 'lab': 3, 'title': 'Which photo came before?',
+                'goal': 'python3 -m json.tool prints a JSON file neatly. previous_capture names the run the monitor compared this one with.',
+                'example': 'python3 -m json.tool manifest.json | head -20\ngrep previous_capture changes.json',
+                'instruction': 'Which capture did Jarvis compare this one with? Why isn’t it the 10:10 folder?',
+                'check': {'values': {'previous': 'previous'}},
+                'fields': [{'id': 'previous', 'label': 'previous_capture', 'input': 'text'},
+                           {'id': 'why', 'label': 'Why not 10:10?', 'options': [
+                               {'id': 'unfinished', 'label': 'The 10:10 run has no report: the monitor never finished it'},
+                               {'id': 'clock', 'label': 'The camera clock was wrong at 10:10'},
+                               {'id': 'deleted', 'label': 'Jarvis deleted the 10:10 photo'}]}],
+                'answers': {'why': 'unfinished'},
+                'feedback': {'previous': {'wrong': 'Copy the previous_capture value from changes.json.'},
+                             'why': {'clock': 'The folder names and captured_at times agree.',
+                                     'deleted': 'ls .. shows the 10:10 folder is still there. Does it have a changes.json?'}},
+                'hints': ['ls .. lists every run folder. Check which ones have changes.json.',
+                          'The monitor compares with the last capture it finished, which isn’t always the photo just before.'],
+            },
+            {
+                'id': 'linux-practice.fix', 'kind': 'shell', 'lab': 4, 'title': 'Fix a Python script',
+                'goal': 'nano edits files in the terminal. Ctrl+O then Enter saves, Ctrl+X exits, and Ctrl+K cuts the current line.',
+                'example': 'cd {project}/labs\npython3 report_summary.py\nnano report_summary.py',
+                'instruction': 'Run report_summary.py. Python stops with an error: fix it in nano, save, and run it again until it prints the number of events.',
+                'check': {'program': 'fix'},
+                'hints': ['Read the last line of the error and the line number it names.',
+                          'In Python, a line starting with “with” must end with a colon (:).',
+                          'This script is a training copy in labs/. It changes nothing.'],
+            },
+            {
+                'id': 'linux-practice.messages', 'kind': 'shell', 'lab': 4, 'title': 'Print every message',
+                'goal': 'A for loop runs its indented lines once for each item in a list.',
+                'example': 'for change in changes:\n    print(change["message"])',
+                'instruction': 'Make the script print the count, then each event’s message, and nothing else. It is checked with other reports too.',
+                'check': {'program': 'messages'},
+                'hints': ['Remove the DEBUG line: put the cursor on it and press Ctrl+K.',
+                          'Indent the print inside the loop with four spaces.',
+                          'Run python3 report_summary.py after each save to see what it prints.'],
+            },
+            {
+                'id': 'linux-practice.pipeline', 'kind': 'shell', 'lab': 5, 'title': 'From photo to report',
+                'goal': 'bin/run_sam.sh waits for new photos in Footage. For each one it runs SAM3. Only if SAM3 succeeds does it run the object monitor, which saves changes.json. The website then reads that file.',
+                'example': "grep -nE 'SCRIPT|failed|skipped' bin/run_sam.sh",
+                'instruction': 'What happens to a new photo when SAM3 fails?',
+                'fields': [{'id': 'fails', 'label': 'When SAM3 fails…', 'options': [
+                    {'id': 'skipped', 'label': 'The object monitor is skipped, so there is no change report'},
+                    {'id': 'monitor', 'label': 'The object monitor runs anyway'},
+                    {'id': 'deleted', 'label': 'The photo is deleted'}]}],
+                'answers': {'fails': 'skipped'},
+                'feedback': {'fails': {'monitor': 'Read the lines after “SAM3 processing failed” in bin/run_sam.sh.',
+                                       'deleted': 'run_sam.sh never deletes photos.'}},
+                'hints': ['Read bin/run_sam.sh with less and look for “Object monitor skipped”.'],
+            },
+            {
+                'id': 'linux-practice.processes', 'kind': 'shell', 'lab': 5, 'title': 'Is the watcher running?',
+                'goal': 'pgrep -af lists running programs whose command matches a pattern, each with its process ID (PID).',
+                'example': "pgrep -af 'run_sam.sh|sam3_process.py|object_monitor.py'",
+                'instruction': 'Find the PID of the training watcher. No other line shows up: what does that mean?',
+                'check': {'values': {'pid': 'watcher_pid'}},
+                'fields': [{'id': 'pid', 'label': 'PID of run_sam.sh', 'input': 'number'},
+                           {'id': 'meaning', 'label': 'No sam3_process.py or object_monitor.py line means…', 'options': [
+                               {'id': 'waiting', 'label': 'No photo is being processed; the watcher is waiting'},
+                               {'id': 'broken', 'label': 'SAM3 is broken'},
+                               {'id': 'off', 'label': 'Jarvis is turned off'}]}],
+                'answers': {'meaning': 'waiting'},
+                'feedback': {'pid': {'wrong': 'Type the number at the start of the run_sam.sh line.'},
+                             'meaning': {'broken': 'SAM3 only runs for a few minutes after each new photo. Not seeing it isn’t an error.',
+                                         'off': 'The watcher line shows Jarvis is waiting for photos.'}},
+                'hints': ['This training watcher only waits. It never runs SAM3.',
+                          'Between photos on the classroom computer you would also see only run_sam.sh.'],
+            },
+            {
+                'id': 'linux-practice.empty', 'kind': 'shell', 'lab': 5, 'title': 'Count the reports',
+                'goal': 'find … -name changes.json -print lists every saved report. A missing report or an empty result can be normal: find out why before calling it a failure.',
+                'example': 'cd {project}\nfind Masks/runs -name changes.json -print',
+                'instruction': 'How many reports are there, and which run folder has none?',
+                'check': {'values': {'count': 'report_count', 'missing': 'unreported'}},
+                'fields': [{'id': 'count', 'label': 'Reports', 'input': 'number'},
+                           {'id': 'missing', 'label': 'Run folder without changes.json', 'input': 'text'}],
+                'feedback': {'count': {'wrong': 'Count the lines find prints.'},
+                             'missing': {'wrong': 'Compare ls Masks/runs with the folders find printed.'}},
+                'hints': ['ls Masks/runs lists every run folder.', 'Add | wc -l to count the lines a command prints.'],
+            },
+            {
+                'id': 'linux-practice.kinds', 'kind': 'shell', 'lab': 6, 'title': 'Three ways to ask Jarvis',
+                'goal': 'Bash runs programs you type in a terminal. A Jarvis command is a sentence you say after “Hey Jarvis”. A website control is a button or switch on the dashboard.',
+                'example': 'grep -n router bin/jarvis-listen\ngrep -n JARVIS_HOME bin/jarvis-status\ntype play',
+                'instruction': 'Sort each one. Then name the variable the bin/jarvis-* launchers read to find the project.',
+                'check': {'values': {'variable': 'project_variable'}},
+                'fields': [
+                    {'id': 'pause', 'label': 'python3 src/jarvis/music/jarvis_spotify.py pause', 'options': KINDS},
+                    {'id': 'voice', 'label': '“Play Orbit Lines”, said after Hey Jarvis', 'options': KINDS},
+                    {'id': 'filter', 'label': '“Captures with changes only”', 'options': KINDS},
+                    {'id': 'song', 'label': 'play song, typed in the terminal', 'options': KINDS},
+                    {'id': 'variable', 'label': 'Variable for the project folder', 'input': 'text'}],
+                'answers': {'pause': 'bash', 'voice': 'voice', 'filter': 'website', 'song': 'none'},
+                'feedback': {'pause': {'default': 'It starts with python3 and a file path: you type it in a terminal.'},
+                             'voice': {'default': 'You say it out loud; jarvis-listen hands the words to the router.'},
+                             'filter': {'default': 'It is a checkbox in Daily captures on the website.'},
+                             'song': {'bash': 'There is no play program. Try it: bash answers “command not found”.',
+                                      'default': 'Try it in the terminal: there is no play program.'},
+                             'variable': {'wrong': 'Look at the project_dir= line in a launcher.'}},
+                'hints': ['jarvis-listen passes your words to src/jarvis/assistant/jarvis_assistant.py, the router. The lab doesn’t run the router: it speaks and uses the camera.',
+                          'type play tells you whether a program with that name exists.',
+                          'object_monitor.py and sam3_process.py don’t read that variable. They always use ~/Jarvis.'],
+            },
+            {
+                'id': 'linux-practice.music', 'kind': 'shell', 'lab': 6, 'title': 'Music from the terminal',
+                'goal': 'To play music, Jarvis’s router runs src/jarvis/music/jarvis_spotify.py. In this lab that file is a training adapter: the same commands, no sound.',
+                'example': 'python3 src/jarvis/music/jarvis_spotify.py play Orbit Lines\npython3 src/jarvis/music/jarvis_spotify.py now-playing',
+                'instruction': 'From the project folder, play “Orbit Lines”, check what is playing, then pause it.',
+                'check': {'music': 'Orbit Lines'},
+                'hints': ['python3 src/jarvis/music/jarvis_spotify.py --help lists its commands.',
+                          'Pause is its own command: … jarvis_spotify.py pause',
+                          'On the classroom computer this program controls the real speakers.'],
+            },
+        ],
+    },
+    {
         'id': 'final',
         'title': 'Final challenge',
         'final': True,
@@ -295,8 +536,8 @@ MISSIONS = [
 ]
 
 PUBLIC_TASK_KEYS = ('id', 'kind', 'title', 'goal', 'instruction', 'fields', 'set', 'tools',
-                    'song', 'step_labels', 'before', 'after')
-PRIVATE_KEYS = ('answers', 'feedback', 'steps', 'expect', 'accept', 'hints')
+                    'song', 'step_labels', 'before', 'after', 'example', 'lab')
+PRIVATE_KEYS = ('answers', 'feedback', 'steps', 'expect', 'accept', 'hints', 'check')
 
 TASKS = {task['id']: (mission, task) for mission in MISSIONS for task in mission['tasks']}
 REQUIRED_TASKS = [task['id'] for mission in MISSIONS for task in mission['tasks']]
@@ -322,6 +563,7 @@ def pick_targets(task):
 
 def validate_catalog():
     """Fail fast on authoring mistakes. Called at import and by tests."""
+    from linux_lab import VALUE_NAMES
     from onboarding_fixtures import CAPTURES, SETS, detection_by_label
     seen = set()
     for mission in MISSIONS:
@@ -329,10 +571,18 @@ def validate_catalog():
         seen.add(mission['id'])
         for task in mission['tasks']:
             assert task['id'].startswith(mission['id'] + '.'), task['id']
-            assert task['kind'] in {'pick', 'command', 'archive', 'compare'}, task['id']
+            assert task['kind'] in {'pick', 'command', 'archive', 'compare', 'shell'}, task['id']
             assert task['goal'] and task['instruction'] and task.get('hints'), task['id']
+            assert (task['kind'] == 'shell') == bool(mission.get('lab')) == ('lab' in task), task['id']
             for field in task.get('fields', []):
-                assert task['answers'][field['id']] in {o['id'] for o in field['options']}, task['id']
+                if 'input' in field:
+                    assert task['kind'] == 'shell' and field['input'] in {'text', 'number'}, task['id']
+                    assert task['check']['values'][field['id']] in VALUE_NAMES, task['id']
+                else:
+                    assert task['answers'][field['id']] in {o['id'] for o in field['options']}, task['id']
+            if task['kind'] == 'shell':
+                assert set(task.get('check', {})) <= {'cwd', 'where', 'idle', 'values', 'program', 'music'}, task['id']
+                assert task.get('check', {}).get('program') in {None, 'fix', 'messages'}, task['id']
             if task['kind'] == 'pick':
                 assert set(task['accept']) <= pick_targets(task), task['id']
             if task['kind'] == 'command':

@@ -37,6 +37,10 @@ PROTECTED = ['/', '/static/index.html', '/static/./index.html', '/static/onboard
 CANONICAL = {'spotify_play': lambda step: f"play {step['song']['title']}", 'spotify_pause': lambda step: 'stop the music'}
 
 
+def mission_of(catalog, mission_id):
+    return next(m for m in catalog['missions'] if m['id'] == mission_id)
+
+
 def attempt(client, task_id, **body):
     return client.post(f'/api/onboarding/tasks/{task_id}/attempt', json=body).json()
 
@@ -58,6 +62,11 @@ def solve(client, task_id):
         return result
     if kind == 'compare':
         return attempt(client, task_id, answers=task['answers'])
+    if kind == 'shell':
+        # Linux Lab grading needs a real sandbox; test_linux_lab.py covers it.
+        # Here only the journey around it is under test.
+        with patch.object(onboarding.linux_lab, 'check', return_value=(True, 'Correct.', [])):
+            return attempt(client, task_id, answers={})
     expect, result = task['expect'], None
     if 'filter' in expect:
         result = act(client, task_id, action='filter', enabled=expect['filter'])
@@ -73,8 +82,11 @@ def solve(client, task_id):
     return result
 
 
-def solve_missions(client, count=None):
-    for mission in MISSIONS[:count]:
+def solve_missions(client, until=None):
+    """Complete every mission before the one named until (all of them if None)."""
+    for mission in MISSIONS:
+        if mission['id'] == until:
+            break
         for task in mission['tasks']:
             result = solve(client, task['id'])
             assert result['task_completed'], (task['id'], result)
@@ -140,7 +152,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_a_browser_in_training_cannot_bypass_it(self):
         client = self.browser()
-        solve_missions(client, 5)
+        solve_missions(client, 'final')
         for path in PROTECTED:
             with self.subTest(path=path):
                 response = client.get(path, follow_redirects=False)
@@ -192,7 +204,7 @@ class OnboardingTests(unittest.TestCase):
                     walk(item)
         catalog = self.missions(client)
         walk(catalog)
-        self.assertFalse(keys & {'answers', 'expect', 'steps', 'feedback', 'accept'}, keys)
+        self.assertFalse(keys & {'answers', 'expect', 'steps', 'feedback', 'accept', 'check'}, keys)
         self.assertNotIn('"intent"', json.dumps(catalog))
         tasks = [t for m in catalog['missions'] for t in m['tasks']]
         self.assertTrue(all(t['hints'] == [] and t['hint_total'] > 0 for t in tasks))
@@ -201,7 +213,7 @@ class OnboardingTests(unittest.TestCase):
                 self.assertIsNone(task['reveal'])
                 self.assertNotIn('changes', task['captures']['after'])
         # The images mission does not show change reports either.
-        solve_missions(client, 2)
+        solve_missions(client, 'images')
         self.assertNotIn('changes', act(client, 'images.overlay', action='open', capture='T-101')['capture'])
 
     # ----------------------------------------------------------------- grading
@@ -256,14 +268,19 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(client.post('/api/onboarding/tasks/final.music/hint').status_code, 409)
         self.assertEqual(client.post('/api/onboarding/tasks/images.select/sandbox', json={'action': 'clear'}).status_code, 409)
         self.assertEqual(client.post('/api/onboarding/tasks/unknown/attempt', json={}).status_code, 404)
-        solve_missions(client, 1)
-        statuses = [m['status'] for m in self.missions(client)['missions']]
-        self.assertEqual(statuses, ['completed', 'current', 'locked', 'locked', 'locked', 'locked'])
+        solve_missions(client, 'linux-basics')
+        statuses = [(m['id'], m['status']) for m in self.missions(client)['missions']]
+        self.assertEqual(statuses, [('explore', 'completed'), ('linux-basics', 'current'), ('music', 'locked'),
+                                    ('images', 'locked'), ('changes', 'locked'), ('evidence', 'locked'),
+                                    ('linux-practice', 'locked'), ('final', 'locked')])
+        # The introductory Linux Lab is required before the rest of the journey.
+        self.assertEqual(client.post('/api/onboarding/tasks/linux-practice.pipeline/attempt',
+                                     json={'answers': {'fails': 'skipped'}}).status_code, 409)
 
     def test_music_commands_drive_the_simulated_player(self):
         client = self.browser()
-        solve_missions(client, 1)
-        player = lambda: self.missions(client)['missions'][1]['tasks'][1]['player']
+        solve_missions(client, 'music')
+        player = lambda: mission_of(self.missions(client), 'music')['tasks'][1]['player']
         self.assertEqual(player()['state'], 'stopped')
         solve(client, 'music.play')
         early = attempt(client, 'music.stop', command='stop the music')
@@ -285,7 +302,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_image_selection_works_the_same_by_click_and_by_list(self):
         client = self.browser()
-        solve_missions(client, 2)
+        solve_missions(client, 'images')
         # Like the dashboard, the day opens on the latest capture, in Photo view.
         start = client.get('/api/onboarding/tasks/images.overlay/sandbox').json()
         self.assertEqual(([c['id'] for c in start['captures']], start['capture']['id'], start['view']),
@@ -322,7 +339,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_comparisons_teach_that_not_detected_is_not_removed(self):
         client = self.browser()
-        solve_missions(client, 3)
+        solve_missions(client, 'changes')
         wrong = attempt(client, 'changes.new', answers={'event': 'none'})
         self.assertEqual((wrong['status'], wrong['fields'][0]['status']), ('try_again', 'try_again'))
         self.assertIsNone(wrong['reveal'])
@@ -335,11 +352,11 @@ class OnboardingTests(unittest.TestCase):
         back = attempt(client, 'changes.returned', answers={'event': 'object_returned'})
         self.assertIn('laptop_1 RETURNED TO DESIGNATED LOCATION', [c['message'] for c in back['reveal']])
         self.assertTrue(back['mission_completed'])
-        self.assertTrue(all(t['reveal'] for t in self.missions(client)['missions'][3]['tasks']))
+        self.assertTrue(all(t['reveal'] for t in mission_of(self.missions(client), 'changes')['tasks']))
 
     def test_filter_hides_without_deleting_and_tells_unknown_from_unchanged(self):
         client = self.browser()
-        solve_missions(client, 4)
+        solve_missions(client, 'evidence')
         state = act(client, 'evidence.filter', action='filter', enabled=True)
         self.assertEqual((state['shown'], state['total'], state['status']), (3, 6, 'completed'))
         self.assertEqual([c['id'] for c in state['captures']], ['T-206', 'T-205', 'T-203'])
@@ -364,7 +381,7 @@ class OnboardingTests(unittest.TestCase):
     # ------------------------------------------------------- unlock and records
     def test_the_final_challenge_unlocks_the_dashboard(self):
         client = self.browser()
-        solve_missions(client, 5)
+        solve_missions(client, 'final')
         for task in MISSIONS[-1]['tasks'][:-1]:
             solve(client, task['id'])
         self.assertFalse(self.missions(client)['progress']['unlocked'])
@@ -400,7 +417,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_progress_survives_reload_and_server_restart(self):
         client = self.browser()
-        solve_missions(client, 2)
+        solve_missions(client, 'images')
         act(client, 'images.overlay', action='open', capture='T-100')
         before = self.missions(client)
         self.assertEqual(self.missions(client), before)  # reload
@@ -409,7 +426,7 @@ class OnboardingTests(unittest.TestCase):
         onboarding.configure(store=Store(self.config.store.path))  # a new server process
         again = self.missions(client)
         self.assertEqual(again['progress'], before['progress'])
-        self.assertEqual([m['status'] for m in again['missions']][:3], ['completed', 'completed', 'current'])
+        self.assertEqual([m['status'] for m in again['missions']][:4], ['completed', 'completed', 'completed', 'current'])
         self.assertEqual(act(client, 'images.overlay', action='view', view='original')['capture']['id'], 'T-100')
 
     def test_idle_records_are_pruned(self):
@@ -477,7 +494,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_development_reset_is_off_by_default(self):
         client = self.browser()
-        solve_missions(client, 1)
+        solve_missions(client, 'linux-basics')
         self.assertEqual(client.post('/api/onboarding/reset').status_code, 404)
         onboarding.configure(store=self.config.store, dev_reset=True)
         self.assertTrue(self.missions(client)['dev_reset'])
@@ -486,7 +503,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_admin_tool_lists_resets_and_deletes_records(self):
         client = self.browser()
-        solve_missions(client, 1)
+        solve_missions(client, 'linux-basics')
         short = self.missions(client)['record']
         path = str(self.config.store.path)
         with patch('sys.stdout') as out:

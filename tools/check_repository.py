@@ -56,6 +56,14 @@ WEB_SOURCE_PATHS = {
     'Jarvis-Web/tests/onboarding_support.py',
     'Jarvis-Web/tests/test_onboarding.py',
     'Jarvis-Web/tests/test_onboarding_commands.py',
+    'Jarvis-Web/backend/linux_lab.py',
+    'Jarvis-Web/backend/linux_lab_workspace.py',
+    'Jarvis-Web/frontend/vendor/xterm/xterm.js',
+    'Jarvis-Web/frontend/vendor/xterm/xterm.css',
+    'Jarvis-Web/frontend/vendor/xterm/addon-fit.js',
+    'Jarvis-Web/frontend/vendor/xterm/LICENSE',
+    'Jarvis-Web/frontend/vendor/xterm/README.md',
+    'Jarvis-Web/tests/test_linux_lab.py',
 }
 
 

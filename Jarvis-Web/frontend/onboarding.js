@@ -34,6 +34,8 @@
     return line;
   };
   const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const LAB_NAMES = {1: 'Navigate', 2: 'Find and inspect', 3: 'Investigate a capture',
+                     4: 'Edit and run Python', 5: 'Automatic processing', 6: 'Jarvis from the terminal'};
   let data = null;
 
   class ApiError extends Error {}
@@ -59,12 +61,32 @@
   const missionNumber = mission => data.missions.indexOf(mission) + 1;
   const currentMission = () => data.missions.find(m => m.status === 'current');
   const firstOpen = mission => Math.max(0, mission.tasks.findIndex(t => !t.completed));
+  // Linux Lab activities live under #lab/<activity>; other activities under #m/<mission>/<n>.
+  const taskHash = (mission, i) => mission.lab ? `lab/${mission.tasks[i].id}` : `m/${mission.id}/${i + 1}`;
+  const missionHash = mission => mission.lab ? taskHash(mission, firstOpen(mission)) : `m/${mission.id}`;
+  const labMissions = () => data.missions.filter(m => m.lab);
+  function labTask(id) {
+    for (const mission of labMissions()) {
+      const index = mission.tasks.findIndex(t => t.id === id);
+      if (index >= 0) return {mission, index, task: mission.tasks[index]};
+    }
+    return null;
+  }
+  function setTab(name) {
+    for (const [id, tab] of [['tab-missions', 'missions'], ['tab-lab', 'lab']]) {
+      if (tab === name) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+    }
+  }
+  function showView(id) {
+    for (const name of ['map-view', 'activity-view', 'lab-view']) $(name).hidden = name !== id;
+  }
 
   // -------------------------------------------------------------------- map
   const STATE_TEXT = {completed: 'Done', current: 'Up next', locked: 'Locked'};
   function showMap(focusMission) {
-    $('activity-view').hidden = true;
-    $('map-view').hidden = false;
+    leaveTerminal();
+    showView('map-view');
+    setTab('missions');
     document.title = 'Jarvis3000 · Training';
     const p = data.progress;
     $('progress-text').textContent = `${p.completed_missions} of ${p.total_missions} missions complete`;
@@ -84,6 +106,7 @@
       const text = el('span', `${B}checkpoint-text`);
       const started = mission.status === 'current' && mission.done ? `${mission.done} of ${mission.tasks.length} done` : STATE_TEXT[mission.status];
       text.append(el('span', `${B}checkpoint-title`, mission.title), el('span', `${B}checkpoint-state`, started));
+      if (mission.lab) text.append(el('span', `${B}checkpoint-tag`, 'Linux Lab'));
       node.append(marker, text);
       node.setAttribute('aria-label', `Mission ${number}: ${mission.title}. ${started}.`);
       if (mission.status === 'current') node.setAttribute('aria-current', 'step');
@@ -93,7 +116,7 @@
           $('map-note').textContent = `Locked. Finish ${currentMission().title} first.`;
           return;
         }
-        location.hash = `m/${mission.id}`;
+        location.hash = missionHash(mission);
       });
       item.append(node);
       map.append(item);
@@ -113,7 +136,7 @@
       title.id = 'next-title';
       const enter = el('a', `button ${B}primary`, 'Enter Jarvis');
       enter.href = '/';
-      box.append(el('p', 'eyebrow', 'All six missions'), title,
+      box.append(el('p', 'eyebrow', `All ${data.missions.length} missions`), title,
                  el('p', `${B}next-summary`, 'Jarvis is unlocked in this browser. You can replay any mission from the map.'), enter);
       return;
     }
@@ -121,8 +144,8 @@
     const title = el('h2', '', mission.title);
     title.id = 'next-title';
     const label = data.progress.completed_tasks === 0 ? 'Start training' : 'Continue';
-    const go = button(`button ${B}primary`, label, () => { location.hash = `m/${mission.id}`; });
-    box.append(el('p', 'eyebrow', `Mission ${missionNumber(mission)} of ${data.missions.length}${mission.final ? ' · Final' : ''}`),
+    const go = button(`button ${B}primary`, label, () => { location.hash = missionHash(mission); });
+    box.append(el('p', 'eyebrow', `Mission ${missionNumber(mission)} of ${data.missions.length}${mission.final ? ' · Final' : mission.lab ? ' · Linux Lab' : ''}`),
                title, el('p', `${B}next-summary`, mission.summary),
                el('p', `${B}next-meta`, `${mission.done} of ${mission.tasks.length} activities done`), go);
   }
@@ -131,16 +154,21 @@
   let view = null; // {mission, index, task, parts}
   function showActivity(mission, index) {
     const task = mission.tasks[index];
-    $('map-view').hidden = true;
+    const shellTask = task.kind === 'shell';
+    if (!shellTask) leaveTerminal();
+    showView('activity-view');
+    setTab(shellTask ? 'lab' : 'missions');
     const root = $('activity-view');
-    root.hidden = false;
+    if (shell.panel && root.contains(shell.panel)) shell.panel.remove(); // kept alive, re-mounted below
     root.replaceChildren();
     document.title = `${task.title} · Jarvis3000 Training`;
     view = {mission, index, task, parts: {}};
 
     const head = el('div', `${B}activity-head`);
-    const back = button(`text-button ${B}back`, '← Mission map', () => { location.hash = 'map'; });
-    const where = el('p', 'eyebrow', `Mission ${missionNumber(mission)} · ${mission.title}`);
+    const back = shellTask ? button(`text-button ${B}back`, '← Linux Lab', () => { location.hash = 'lab'; })
+      : button(`text-button ${B}back`, '← Mission map', () => { location.hash = 'map'; });
+    const where = el('p', 'eyebrow', shellTask ? `Lab ${task.lab} · ${LAB_NAMES[task.lab]} · Mission ${missionNumber(mission)}`
+      : `Mission ${missionNumber(mission)} · ${mission.title}`);
     const steps = el('ol', `${B}steps`);
     steps.setAttribute('aria-label', 'Activities in this mission');
     head.append(back, where, steps);
@@ -170,7 +198,7 @@
     article.append(header, instruction, stage, result, actions, hints);
     root.append(head, article);
 
-    ({pick: renderPick, command: renderCommand, archive: renderArchive, compare: renderCompare})[task.kind](task, stage);
+    ({pick: renderPick, command: renderCommand, archive: renderArchive, compare: renderCompare, shell: renderShell})[task.kind](task, stage);
     renderChrome();
     renderHints(task.hints);
     if (task.completed) say('You’ve done this one. Try it again any time; your progress stays.', 'info');
@@ -191,7 +219,7 @@
     mission.tasks.forEach((item, i) => {
       const li = el('li');
       const dot = button(`${B}step${item.completed ? ' is-done' : ''}`, item.completed ? '✓' : String(i + 1),
-                         () => { location.hash = `m/${mission.id}/${i + 1}`; });
+                         () => { location.hash = taskHash(mission, i); });
       dot.setAttribute('aria-label', `Activity ${i + 1}: ${item.title}${item.completed ? ', done' : ''}`);
       if (i === index) dot.setAttribute('aria-current', 'step');
       li.append(dot);
@@ -205,12 +233,12 @@
     if (!task.completed) return;
     const next = mission.tasks[index + 1];
     let nav;
-    if (next) nav = button(`button ${B}primary`, 'Next activity →', () => { location.hash = `m/${mission.id}/${index + 2}`; });
+    if (next) nav = button(`button ${B}primary`, 'Next activity →', () => { location.hash = taskHash(mission, index + 1); });
     else if (data.progress.unlocked && mission.final) { nav = el('a', `button ${B}primary`, 'Enter Jarvis'); nav.href = '/'; }
     else if (mission.status === 'completed') {
       const following = data.missions[missionNumber(mission)];
       nav = button(`button ${B}primary`, following && following.status !== 'locked' ? `Next mission: ${following.title} →` : 'Back to the map',
-                   () => { location.hash = following && following.status !== 'locked' ? `m/${following.id}` : 'map'; });
+                   () => { location.hash = following && following.status !== 'locked' ? missionHash(following) : 'map'; });
     }
     if (nav) { nav.dataset.nav = 'true'; parts.actions.append(nav); }
   }
@@ -254,24 +282,46 @@
     try { await work(); } catch (error) { say(error.message, 'error'); } finally { control.removeAttribute('aria-busy'); }
   }
 
-  // ------------------------------------------------------- questions (chips)
+  // ---------------------------------------- questions (chips or typed answers)
   function questions(task, stage, beforeCheck) {
     const form = el('form', `${B}questions`);
     form.noValidate = true;
+    const several = task.fields.length > 1;
     for (const field of task.fields) {
-      const set = el('fieldset', `${B}field`);
-      set.dataset.field = field.id;
-      set.append(el('legend', '', field.label));
-      const options = el('div', `${B}chips`);
-      for (const option of field.options) {
-        const label = el('label', `${B}chip`);
-        const input = el('input');
-        Object.assign(input, {type: 'radio', name: `${task.id}:${field.id}`, value: option.id});
-        input.addEventListener('change', () => set.querySelectorAll(`.${B}chip`).forEach(c => c.classList.remove('is-right', 'is-wrong')));
-        label.append(input, el('span', '', option.label));
-        options.append(label);
+      let set;
+      if (field.input) {
+        // A typed answer (Linux Lab): a path, a name or a number from the terminal.
+        set = el('div', `${B}field ${B}field--input`);
+        const id = `answer-${task.id}-${field.id}`.replace(/[^\w-]/g, '-');
+        const label = el('label', `${B}field-label`, field.label);
+        label.htmlFor = id;
+        const input = el('input', `${B}text-input`);
+        Object.assign(input, {id, type: 'text', autocomplete: 'off', spellcheck: false, maxLength: 200});
+        input.setAttribute('autocapitalize', 'none');
+        if (field.input === 'number') input.inputMode = 'numeric';
+        if (field.placeholder) input.placeholder = field.placeholder;
+        input.addEventListener('input', () => clearMark(set));
+        set.append(label, input);
+      } else {
+        set = el('fieldset', `${B}field`);
+        set.append(el('legend', '', field.label));
+        const options = el('div', `${B}chips`);
+        for (const option of field.options) {
+          const label = el('label', `${B}chip`);
+          const input = el('input');
+          Object.assign(input, {type: 'radio', name: `${task.id}:${field.id}`, value: option.id});
+          input.addEventListener('change', () => clearMark(set));
+          label.append(input, el('span', '', option.label));
+          options.append(label);
+        }
+        set.append(options);
       }
-      set.append(options);
+      set.dataset.field = field.id;
+      if (several) {
+        const note = el('p', `${B}field-note`);
+        note.hidden = true;
+        set.append(note);
+      }
       form.append(set);
     }
     const check = el('button', `button ${B}primary`, 'Check');
@@ -281,9 +331,10 @@
       event.preventDefault();
       busy(check, async () => {
         const answers = {};
-        for (const set of form.querySelectorAll('fieldset[data-field]')) {
-          const chosen = set.querySelector('input:checked');
-          if (chosen) answers[set.dataset.field] = chosen.value;
+        for (const set of form.querySelectorAll('[data-field]')) {
+          const typed = set.querySelector(`.${B}text-input`);
+          const chosen = typed || set.querySelector('input:checked');
+          if (chosen && chosen.value) answers[set.dataset.field] = chosen.value;
         }
         const result = await post(taskUrl(task, 'attempt'), {answers});
         markFields(form, result.fields || []);
@@ -291,21 +342,32 @@
         if (result.status === 'completed') {
           if (beforeCheck) beforeCheck(result);
         } else {
-          say(wrong.length === 1 && task.fields.length === 1 ? wrong[0].message : result.message, 'error');
+          say(task.kind !== 'shell' && wrong.length === 1 && !several ? wrong[0].message : result.message, 'error');
         }
         await settle(result);
       });
     });
-    check.setAttribute('form', form.id = `form-${task.id}`);
+    check.setAttribute('form', form.id = `form-${task.id}`.replace(/[^\w-]/g, '-'));
     stage.append(form);
     return form;
   }
+  function clearMark(set) {
+    set.classList.remove('is-right', 'is-wrong');
+    set.querySelectorAll(`.${B}chip`).forEach(c => c.classList.remove('is-right', 'is-wrong'));
+    const note = set.querySelector(`.${B}field-note`);
+    if (note) note.hidden = true;
+  }
   function markFields(form, fields) {
     for (const item of fields) {
-      const set = form.querySelector(`fieldset[data-field="${CSS.escape(item.field)}"]`);
-      const chosen = set?.querySelector('input:checked')?.closest(`.${B}chip`);
-      set?.querySelectorAll(`.${B}chip`).forEach(c => c.classList.remove('is-right', 'is-wrong'));
-      if (chosen) chosen.classList.add(item.status === 'correct' ? 'is-right' : 'is-wrong');
+      const set = form.querySelector(`[data-field="${CSS.escape(item.field)}"]`);
+      if (!set) continue;
+      clearMark(set);
+      const right = item.status === 'correct';
+      const chosen = set.querySelector('input:checked')?.closest(`.${B}chip`);
+      if (chosen) chosen.classList.add(right ? 'is-right' : 'is-wrong');
+      if (set.querySelector(`.${B}text-input`)) set.classList.add(right ? 'is-right' : 'is-wrong');
+      const note = set.querySelector(`.${B}field-note`);
+      if (note && !right) { note.textContent = item.message; note.hidden = false; }
     }
   }
 
@@ -715,11 +777,390 @@
     if (task.reveal) showReveal(task.reveal);
   }
 
+  // ---------------------------------------------------- Linux Lab activities
+  // A real shell in the learner's own sandbox (linux_lab.py). Checks read the
+  // shell and workspace on the server; nothing typed here is graded as text.
+  function renderShell(task, stage) {
+    if (task.example) {
+      const example = el('figure', `${B}example`);
+      const code = el('pre');
+      code.append(el('code', '', task.example));
+      example.append(el('figcaption', '', 'Example'), code);
+      stage.append(example);
+    }
+    const work = el('div', `${B}lab-work`);
+    const slot = el('div', `${B}terminal-slot`);
+    work.append(slot);
+    if (task.id === 'linux-practice.music') {
+      work.classList.add('has-player');
+      work.append(labPlayer());
+    }
+    stage.append(work);
+    mountTerminal(slot);
+    if (task.fields) {
+      questions(task, stage);
+    } else {
+      const check = button(`button ${B}primary`, 'Check', event => busy(event.currentTarget, async () => {
+        const result = await post(taskUrl(task, 'attempt'), {});
+        say(result.message, result.status === 'completed' ? 'success' : 'error');
+        await settle(result);
+      }));
+      view.parts.actions.prepend(check);
+    }
+  }
+
+  const shell = {panel: null, body: null, status: null, reset: null, term: null, fit: null, session: null,
+                 offset: 0, alive: false, reading: null, pending: '', sending: false, starting: null,
+                 escape: false, resizeTimer: 0, resetArmed: 0};
+
+  function terminalPanel() {
+    if (shell.panel) return shell.panel;
+    const panel = el('section', `${B}terminal`);
+    panel.setAttribute('aria-label', 'Linux Lab terminal');
+    const head = el('div', `${B}terminal-head`);
+    const title = el('span', `${B}terminal-title`, 'Terminal');
+    const reset = button(`text-button ${B}terminal-reset`, 'Reset workspace', confirmReset);
+    head.append(title, el('span', `${B}tag`, 'Sandboxed · no network'), reset);
+    const body = el('div', `${B}terminal-body`);
+    const status = el('p', `${B}terminal-status`);
+    status.setAttribute('role', 'status');
+    const keys = el('p', `${B}terminal-keys`, 'The terminal keeps Tab for the shell. Press Esc, then Tab, to move out of it.');
+    panel.append(head, body, status, keys);
+    Object.assign(shell, {panel, body, status, reset, title});
+    return panel;
+  }
+  const setStatus = text => { if (shell.status) shell.status.textContent = text; };
+
+  function mountTerminal(slot) {
+    slot.append(terminalPanel());
+    // Moving the terminal resets its scrollbar to the top while xterm still thinks
+    // it shows the latest lines, so scrollToBottom() alone does nothing and the next
+    // scroll event jumps to the top. Scrolling up and back down puts them in step.
+    if (shell.term) requestAnimationFrame(() => { fitTerminal(); shell.term.scrollToTop(); shell.term.scrollToBottom(); });
+    openShell();
+  }
+  // Leaving the lab: stop reading output. The shell keeps running on the server
+  // until it is idle for 20 minutes; files and history are kept regardless.
+  function leaveTerminal() {
+    if (shell.reading) { shell.reading.abort(); shell.reading = null; }
+    shell.panel?.remove();
+  }
+
+  function openShell() {
+    if (shell.starting) return shell.starting;
+    shell.starting = (async () => {
+      try {
+        const info = await api('/api/onboarding/lab/status');
+        if (!info.available) { unavailable(info.reason); return; }
+        shell.title.textContent = `Terminal · ${info.project}`;
+        if (!createTerminal()) return;
+        await startShell();
+      } catch (error) {
+        setStatus(error.message);
+      } finally {
+        shell.starting = null;
+      }
+    })();
+    return shell.starting;
+  }
+  function unavailable(reason) {
+    shell.body.replaceChildren();
+    const box = el('div', `${B}terminal-off`);
+    box.append(el('p', '', 'The Linux Lab can’t run on this server.'), el('p', `${B}muted`, reason),
+               el('p', `${B}muted`, 'Activities that use the terminal can’t be completed here. Ask the person who runs this Jarvis website.'));
+    shell.body.append(box);
+    shell.reset.hidden = true;
+    setStatus('');
+  }
+  function createTerminal() {
+    if (shell.term) return true;
+    if (!window.Terminal || !window.FitAddon) { unavailable('The terminal display didn’t load. Reload the page.'); return false; }
+    shell.body.replaceChildren();
+    const term = new window.Terminal({
+      cursorBlink: true, scrollback: 3000, fontSize: 14, fontFamily: 'Consolas, "Liberation Mono", monospace',
+      theme: {background: '#060d15', foreground: '#e3f5fc', cursor: '#6ee6ff', selectionBackground: '#1d4a5c'},
+    });
+    const fit = new window.FitAddon.FitAddon();
+    term.loadAddon(fit);
+    term.open(shell.body);
+    term.onData(sendKeys);
+    term.onResize(size => {
+      if (shell.session && shell.alive) post('/api/onboarding/lab/resize', {session: shell.session, cols: size.cols, rows: size.rows}).catch(() => {});
+    });
+    // Esc then Tab leaves the terminal, so keyboard users are never trapped.
+    // The Esc is held back until the next key: sent to the shell before any
+    // other key (nano and less use it), dropped before Tab, so coming back and
+    // typing doesn't start with a stray Esc (bash would read Esc+c as Meta-c).
+    term.attachCustomKeyEventHandler(event => {
+      if (event.type !== 'keydown') return true;
+      if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        if (shell.escape) sendKeys('\x1b');
+        shell.escape = true;
+        return false;
+      }
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return true;
+      if (shell.escape) {
+        shell.escape = false;
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          focusAround(event.shiftKey);
+          return false;
+        }
+        sendKeys('\x1b');
+      }
+      return true;
+    });
+    term.textarea?.addEventListener('blur', () => { shell.escape = false; });
+    Object.assign(shell, {term, fit});
+    window.addEventListener('resize', () => { clearTimeout(shell.resizeTimer); shell.resizeTimer = setTimeout(fitTerminal, 150); });
+    fitTerminal();
+    return true;
+  }
+  function fitTerminal() {
+    if (!shell.term || !shell.panel?.isConnected) return;
+    try { shell.fit.fit(); } catch { /* not laid out yet */ }
+  }
+  function focusAround(backwards) {
+    const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(node => !node.hidden && node.offsetParent !== null && !shell.body.contains(node));
+    const after = node => shell.panel.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING && !shell.panel.contains(node);
+    const target = backwards ? shell.reset : all.find(after);
+    (target || shell.reset).focus();
+  }
+
+  async function startShell() {
+    setStatus('Starting your training shell…');
+    const info = await post('/api/onboarding/lab/start', {cols: shell.term.cols, rows: shell.term.rows});
+    if (info.session !== shell.session) {
+      shell.term.reset();
+      shell.session = info.session;
+      shell.offset = 0;
+    }
+    shell.alive = true;
+    shell.reset.hidden = false;
+    setStatus('Your own sandboxed shell. Files, history and your folder are kept between visits.');
+    stream();
+  }
+  function closed() {
+    shell.alive = false;
+    setStatus('The shell has closed. Press Enter in the terminal to start a new one. Your files are kept.');
+  }
+  async function stream() {
+    if (shell.reading) return;
+    const controller = shell.reading = new AbortController();
+    try {
+      while (shell.session && shell.panel?.isConnected && !controller.signal.aborted) {
+        const id = shell.session;
+        const response = await fetch(`/api/onboarding/lab/stream?session=${encodeURIComponent(id)}&offset=${shell.offset}`,
+                                     {cache: 'no-store', credentials: 'same-origin', signal: controller.signal});
+        if (response.status === 409) { closed(); break; }
+        if (!response.ok || !response.body) throw new Error('The terminal connection dropped. Reconnecting…');
+        const begin = response.headers.get('X-Lab-Offset');
+        if (begin !== null) shell.offset = Number(begin);
+        const reader = response.body.getReader();
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          shell.offset += value.length;
+          shell.term.write(value);
+        }
+        const info = await api('/api/onboarding/lab/status');
+        if (!info.running || info.session !== id) { closed(); break; }
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setStatus(error.message || 'The terminal connection dropped. Reconnecting…');
+        setTimeout(() => { if (shell.panel?.isConnected && shell.alive) stream(); }, 2000);
+      }
+    } finally {
+      if (shell.reading === controller) shell.reading = null;
+    }
+  }
+  function sendKeys(data) {
+    if (!shell.alive) {
+      if (data.includes('\r') && !shell.starting) openShell();
+      return;
+    }
+    shell.pending += data;
+    if (!shell.sending) flushKeys();
+  }
+  async function flushKeys() {
+    shell.sending = true;
+    try {
+      while (shell.pending) {
+        const chars = Array.from(shell.pending);
+        shell.pending = chars.slice(4000).join('');
+        try {
+          await post('/api/onboarding/lab/input', {session: shell.session, data: chars.slice(0, 4000).join('')});
+        } catch (error) {
+          shell.pending = '';
+          if (/closed/.test(error.message)) closed(); else setStatus(error.message);
+        }
+      }
+    } finally {
+      shell.sending = false;
+    }
+  }
+  async function confirmReset(event) {
+    const control = event.currentTarget;
+    if (Date.now() - shell.resetArmed > 6000) {
+      shell.resetArmed = Date.now();
+      control.textContent = 'Erase your changes? Click again';
+      setTimeout(() => { if (Date.now() - shell.resetArmed >= 6000) control.textContent = 'Reset workspace'; }, 6100);
+      return;
+    }
+    shell.resetArmed = 0;
+    control.textContent = 'Reset workspace';
+    try {
+      setStatus('Resetting your workspace…');
+      await post('/api/onboarding/lab/reset');
+      shell.alive = false;
+      shell.session = null;
+      if (shell.reading) { shell.reading.abort(); shell.reading = null; }
+      await openShell();
+      setStatus('Workspace reset: a fresh copy of the training files.');
+    } catch (error) {
+      setStatus(error.message);
+    }
+  }
+
+  // The training music adapter's pretend player (Lab 6). It reads only this
+  // learner's sandbox; nothing plays anywhere.
+  function labPlayer() {
+    const box = el('aside', `${B}player ${B}lab-player`);
+    box.setAttribute('aria-label', 'Training music player');
+    let last = '';
+    const draw = state => {
+      const signature = JSON.stringify(state);
+      if (signature === last) return;
+      last = signature;
+      const playing = state.state === 'playing';
+      box.classList.toggle('is-playing', playing);
+      const disc = el('span', `${B}player-disc`);
+      disc.setAttribute('aria-hidden', 'true');
+      const info = el('div', `${B}player-info`);
+      info.append(el('p', `${B}player-title`, state.track ? state.track.name : 'Nothing loaded'),
+                  el('p', `${B}player-artist`, state.track ? state.track.artists : 'Play a song from the terminal'));
+      const log = el('ol', `${B}player-log`);
+      log.setAttribute('aria-label', 'Recent music commands');
+      for (const entry of state.log.slice(-3)) log.append(el('li', entry.ok ? '' : 'is-error', `${entry.command} → ${entry.result}`));
+      box.replaceChildren(el('p', 'eyebrow', 'Training adapter · no audio'), disc,
+                          el('p', `${B}player-state`, playing ? '▶ Playing' : state.state === 'paused' ? '❚❚ Paused' : '■ Stopped'),
+                          info, log, el('p', `${B}player-note`, 'Reads ~/.lab/music.json in your sandbox. No sound, no Spotify.'));
+    };
+    draw({state: 'stopped', track: null, log: []});
+    const poll = async () => {
+      if (!box.isConnected) return;
+      try { draw(await api('/api/onboarding/lab/music')); } catch { /* keep the last state */ }
+      setTimeout(poll, 1500);
+    };
+    setTimeout(poll, 0);
+    return box;
+  }
+
+  // ------------------------------------------------------- Linux Lab tab
+  const REFERENCE = [
+    ['pwd', 'Print the folder you are in'],
+    ['ls  ·  ls -l', 'List files (-l adds sizes and dates)'],
+    ['cd folder  ·  cd ..  ·  cd', 'Go into a folder, up one, or home'],
+    ['find . -name NAME', 'Search for files by name, starting here'],
+    ['grep -n PATTERN FILE', 'Print matching lines with their numbers'],
+    ['less FILE', 'Read a long file: Space, b, /word, n, q to quit'],
+    ['cat FILE', 'Print a whole file'],
+    ['python3 -m json.tool FILE', 'Print a JSON file neatly'],
+    ['nano FILE', 'Edit: Ctrl+O Enter saves, Ctrl+X exits, Ctrl+K cuts a line'],
+    ['python3 FILE.py', 'Run a Python program'],
+    ['pgrep -af PATTERN', 'List running programs that match, with their PIDs'],
+    ['Ctrl+C', 'Stop the program that is running'],
+  ];
+  function showLab(note) {
+    showView('lab-view');
+    setTab('lab');
+    document.title = 'Linux Lab · Jarvis3000 Training';
+    const root = $('lab-view');
+    if (shell.panel && root.contains(shell.panel)) shell.panel.remove();
+    root.replaceChildren();
+    view = null;
+    const intro = el('div', `${B}intro`);
+    const title = el('h1', '', 'Practice in a real terminal');
+    title.id = 'lab-title';
+    title.tabIndex = -1;
+    intro.append(el('p', 'eyebrow', 'Linux Lab'), title,
+                 el('p', `${B}lead`, 'Your own sandboxed copy of the Jarvis project. Nothing you type here reaches the classroom computer, its camera, its speakers, or Spotify.'));
+    const labs = el('div', `${B}labs`);
+    const tasks = labMissions().flatMap(mission => mission.tasks.map((task, index) => ({mission, task, index})));
+    for (const number of Object.keys(LAB_NAMES).map(Number)) {
+      const items = tasks.filter(item => item.task.lab === number);
+      if (!items.length) continue;
+      const card = el('section', `${B}lab-card`);
+      const heading = el('h2', '', `Lab ${number}: ${LAB_NAMES[number]}`);
+      heading.id = `lab-${number}`;
+      card.setAttribute('aria-labelledby', heading.id);
+      const mission = items[0].mission;
+      const done = items.filter(item => item.task.completed).length;
+      const state = mission.status === 'locked' ? `Opens after ${data.missions[missionNumber(mission) - 2].title}`
+        : done === items.length ? 'Done' : `${done} of ${items.length} done`;
+      card.classList.toggle('is-locked', mission.status === 'locked');
+      card.classList.toggle('is-done', done === items.length);
+      const list = el('ol', `${B}lab-tasks`);
+      for (const item of items) {
+        const li = el('li');
+        const go = button(`${B}lab-task${item.task.completed ? ' is-done' : ''}`, '', () => {
+          if (mission.status === 'locked') { $('lab-note').textContent = `Locked. Finish ${currentMission().title} first.`; return; }
+          location.hash = `lab/${item.task.id}`;
+        });
+        go.append(el('span', `${B}lab-task-mark`, item.task.completed ? '✓' : mission.status === 'locked' ? '·' : '○'),
+                  el('span', '', item.task.title));
+        if (mission.status === 'locked') go.setAttribute('aria-disabled', 'true');
+        go.setAttribute('aria-label', `${item.task.title}${item.task.completed ? ', done' : mission.status === 'locked' ? ', locked' : ''}`);
+        li.append(go);
+        list.append(li);
+      }
+      card.append(heading, el('p', `${B}lab-state`, state), list);
+      labs.append(card);
+    }
+    const message = el('p', `${B}map-note`, note || '');
+    message.id = 'lab-note';
+    message.setAttribute('role', 'status');
+    const reference = el('details', `${B}reference`);
+    const table = el('table');
+    const body = el('tbody');
+    for (const [command, meaning] of REFERENCE) {
+      const row = el('tr');
+      const cell = el('td');
+      cell.append(el('code', '', command));
+      row.append(cell, el('td', '', meaning));
+      body.append(row);
+    }
+    table.append(body);
+    const kinds = el('p', `${B}muted`, 'Bash commands run in a terminal. Jarvis commands are sentences after “Hey Jarvis”. Website controls are buttons on the dashboard. They are not interchangeable.');
+    reference.append(el('summary', '', 'Command reference'), table, kinds);
+    const practice = el('section', `${B}lab-practice`);
+    const practiceTitle = el('h2', '', 'Free practice');
+    practiceTitle.id = 'lab-practice-title';
+    practice.setAttribute('aria-labelledby', practiceTitle.id);
+    const slot = el('div', `${B}terminal-slot`);
+    practice.append(practiceTitle, el('p', `${B}muted`, 'Same shell and files as the activities. Use it any time as a reference.'), slot);
+    root.append(intro, labs, message, reference, practice);
+    mountTerminal(slot);
+    title.focus({preventScroll: true});
+  }
+
   // ---------------------------------------------------------------- routing
   function route() {
     if (!data) return;
     const [kind, missionId, number] = decodeURIComponent(location.hash.slice(1)).split('/');
+    if (kind === 'lab') {
+      const found = missionId ? labTask(missionId) : null;
+      if (found && found.mission.status !== 'locked') { showActivity(found.mission, found.index); return; }
+      showLab(found ? `Locked. Finish ${currentMission().title} first.` : '');
+      return;
+    }
     const mission = kind === 'm' && data.missions.find(m => m.id === missionId);
+    if (mission && mission.lab && mission.status !== 'locked') {
+      location.replace('#' + missionHash(mission));
+      return;
+    }
     if (mission && mission.status !== 'locked') {
       const wanted = Number(number) - 1;
       showActivity(mission, wanted >= 0 && wanted < mission.tasks.length ? wanted : firstOpen(mission));

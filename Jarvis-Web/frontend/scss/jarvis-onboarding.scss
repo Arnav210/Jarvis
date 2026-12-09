@@ -130,7 +130,8 @@ $jo-small: 480px !default;
 
   .jarvis-onboarding__map {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     margin: $spacing-xl + $spacing-lg 0 $spacing-xs;
     padding: 0;
     list-style: none;
@@ -1222,6 +1223,299 @@ $jo-small: 480px !default;
     display: none;
   }
 
+  // ------------------------------------------------------------ Linux Lab
+  .jarvis-onboarding__tabs {
+    display: flex;
+    gap: $spacing-xxxs;
+    margin-left: $spacing-lg;
+
+    a {
+      padding: $spacing-xxxs $spacing-sm;
+      border-bottom: 2px solid transparent;
+      color: $text-muted;
+      font-size: 14px;
+      text-decoration: none;
+
+      &:hover {
+        color: $text;
+      }
+
+      &[aria-current="page"] {
+        border-bottom-color: $accent;
+        color: $text;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .jarvis-onboarding__checkpoint-tag {
+    color: $accent;
+    font: 10px $jo-mono;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .jarvis-onboarding__labs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $spacing-md;
+    margin-top: $spacing-xl;
+  }
+
+  .jarvis-onboarding__lab-card {
+    padding: $spacing-md;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-2;
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    &.is-done {
+      border-color: $green;
+    }
+
+    &.is-locked {
+      opacity: 0.72;
+    }
+  }
+
+  .jarvis-onboarding__lab-state {
+    margin: $spacing-xxxs 0 $spacing-sm;
+    color: $text-muted;
+    font-size: 13px;
+  }
+
+  .jarvis-onboarding__lab-tasks {
+    display: grid;
+    gap: $spacing-xxxs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .jarvis-onboarding__lab-task {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    width: 100%;
+    min-height: 40px;
+    padding: $spacing-xxxs $spacing-sm;
+    border: 1px solid $jo-line;
+    border-radius: $radius-sm;
+    background: $bg-3;
+    text-align: left;
+
+    &:hover {
+      border-color: $accent;
+    }
+
+    &.is-done .jarvis-onboarding__lab-task-mark {
+      color: $green;
+    }
+
+    &[aria-disabled="true"] {
+      cursor: not-allowed;
+
+      &:hover {
+        border-color: $jo-line;
+      }
+    }
+  }
+
+  .jarvis-onboarding__lab-task-mark {
+    width: 1.2em;
+    color: $text-muted;
+    font-family: $jo-mono;
+    text-align: center;
+  }
+
+  .jarvis-onboarding__reference {
+    margin-top: $spacing-lg;
+    padding: $spacing-sm $spacing-md;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-2;
+
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    table {
+      width: 100%;
+      margin: $spacing-sm 0;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    td {
+      padding: $spacing-xxxs $spacing-xs $spacing-xxxs 0;
+      border-top: 1px solid $jo-line;
+      vertical-align: top;
+    }
+
+    code {
+      color: $accent;
+      font-family: $jo-mono;
+      white-space: nowrap;
+    }
+  }
+
+  .jarvis-onboarding__lab-practice {
+    margin-top: $spacing-xl;
+
+    h2 {
+      margin: 0 0 $spacing-xxxs;
+      font-size: 18px;
+    }
+  }
+
+  .jarvis-onboarding__example {
+    margin: 0 0 $spacing-md;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-1;
+    overflow: hidden;
+
+    figcaption {
+      padding: $spacing-xxxs $spacing-md;
+      border-bottom: 1px solid $jo-line;
+      color: $text-muted;
+      font: 12px $jo-mono;
+    }
+
+    pre {
+      margin: 0;
+      padding: $spacing-sm $spacing-md;
+      color: $accent;
+      font: 14px/1.6 $jo-mono;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .jarvis-onboarding__lab-work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-md;
+
+    &.has-player {
+      grid-template-columns: minmax(0, 1fr) 240px;
+    }
+  }
+
+  .jarvis-onboarding__terminal {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-1;
+    overflow: hidden;
+  }
+
+  .jarvis-onboarding__terminal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm;
+    padding: $spacing-xxxs $spacing-md;
+    border-bottom: 1px solid $jo-line;
+    color: $text-muted;
+    font: 12px $jo-mono;
+  }
+
+  .jarvis-onboarding__terminal-title {
+    overflow-wrap: anywhere;
+  }
+
+  .jarvis-onboarding__terminal-reset {
+    margin-left: auto;
+    font-size: 13px;
+  }
+
+  .jarvis-onboarding__terminal-body {
+    height: 22rem;
+    padding: $spacing-xxs;
+
+    .xterm {
+      height: 100%;
+    }
+  }
+
+  .jarvis-onboarding__terminal-off {
+    padding: $spacing-md;
+
+    p + p {
+      margin-top: $spacing-xxs;
+    }
+  }
+
+  .jarvis-onboarding__terminal-status,
+  .jarvis-onboarding__terminal-keys {
+    margin: 0;
+    padding: $spacing-xxxs $spacing-md;
+    border-top: 1px solid $jo-line;
+    color: $text-muted;
+    font-size: 12px;
+  }
+
+  .jarvis-onboarding__terminal-status:empty {
+    display: none;
+  }
+
+  .jarvis-onboarding__player-log {
+    margin: 0;
+    padding: 0;
+    color: $text-muted;
+    font: 11px/1.5 $jo-mono;
+    list-style: none;
+    overflow-wrap: anywhere;
+
+    .is-error {
+      color: $red;
+    }
+  }
+
+  .jarvis-onboarding__field--input {
+    display: grid;
+    gap: $spacing-xxxs;
+    max-width: 34rem;
+
+    &.is-right .jarvis-onboarding__text-input {
+      border-color: $green;
+      background: $jo-success-tint;
+    }
+
+    &.is-wrong .jarvis-onboarding__text-input {
+      border-color: $red;
+      background: $jo-error-tint;
+    }
+  }
+
+  .jarvis-onboarding__field-label {
+    font-weight: 600;
+  }
+
+  .jarvis-onboarding__text-input {
+    min-height: 40px;
+    padding: $spacing-xxxs $spacing-xs;
+    border: 1px solid $jo-line;
+    border-radius: $radius-xs;
+    background: $bg-3;
+    color: $text;
+    font: 14px $jo-mono;
+  }
+
+  .jarvis-onboarding__field-note {
+    margin: $spacing-xxxs 0 0;
+    color: $red;
+    font-size: 13px;
+  }
+
   // ----------------------------------------------------------- narrow
   @media (max-width: $jo-narrow) {
     .jarvis-onboarding__main {
@@ -1229,8 +1523,21 @@ $jo-small: 480px !default;
     }
 
     .jarvis-onboarding__map {
+      grid-auto-flow: row;
       grid-template-columns: minmax(0, 1fr);
       margin-top: $spacing-xl;
+    }
+
+    .jarvis-onboarding__labs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jarvis-onboarding__lab-work.has-player {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jarvis-onboarding__tabs {
+      margin-left: $spacing-xxs;
     }
 
     .jarvis-onboarding__checkpoint::before {

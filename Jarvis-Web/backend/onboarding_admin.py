@@ -9,7 +9,8 @@ Records are anonymous and belong to one browser each. A learner finds their
 record id at the bottom of the mission map ("Progress saved in this browser").
 Uses the same state file as the server (JARVIS_WEB_STATE_DIR, otherwise
 $XDG_STATE_HOME/jarvis/web/onboarding.json). A running server notices the
-change on its next request.
+change on its next request. delete also removes the record's Linux Lab
+workspace (linux-lab/ next to the state file, or JARVIS_WEB_LAB_DIR).
 """
 from __future__ import annotations
 
@@ -19,6 +20,15 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from onboarding_store import Store  # noqa: E402
+
+
+def forget_lab(key: str, state: Path | None) -> None:
+    """Delete the record's Linux Lab workspace, if the lab module is installed."""
+    try:
+        import linux_lab
+    except ImportError:
+        return
+    linux_lab.remove_workspace(key, linux_lab.Config(root=state.parent / 'linux-lab' if state else None))
 
 
 def main(argv=None) -> int:
@@ -46,6 +56,7 @@ def main(argv=None) -> int:
         store.reset_progress(key)
     else:
         store.delete(key)
+        forget_lab(key, args.state)
     print(('Reset' if args.command == 'reset' else 'Deleted') + f' {key[:12]}.')
     return 0
 

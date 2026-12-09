@@ -10,7 +10,9 @@ training-only, so routes added to server.py later are protected automatically.
 Completion is decided here from the server-side mission catalog and recorded
 progress. The browser sends answers, typed commands, clicks, and sandbox
 actions; it never sends or receives completion decisions it could forge, and it
-never receives answer keys. Learner input is matched as text and never executed.
+never receives answer keys. Learner input is matched as text and never executed,
+except in the Linux Lab, where it is typed into that learner's own sandboxed
+training shell (linux_lab.py) and never runs on the server itself.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
+import linux_lab
 import onboarding_commands as commands
 import onboarding_fixtures as fixtures
 from onboarding_missions import MISSIONS, REQUIRED_TASKS, TASKS, pick_targets, public_task, validate_catalog
@@ -205,6 +208,11 @@ def player_of(progress, task_id):
     return dict(progress['player'].get(task_id) or {'state': 'stopped', 'song': None})
 
 
+def hints_of(task, count):
+    hints = task['hints'][:count]
+    return [linux_lab.render(h) for h in hints] if task['kind'] == 'shell' else hints
+
+
 def catalog(key):
     progress = settings().store.progress(key)
     missions = []
@@ -213,7 +221,11 @@ def catalog(key):
         for task in mission['tasks']:
             value = public_task(task)
             value['completed'] = task['id'] in progress['completed']
-            value['hints'] = task['hints'][:progress['hints'].get(task['id'], 0)]
+            value['hints'] = hints_of(task, progress['hints'].get(task['id'], 0))
+            if task['kind'] == 'shell':
+                for name in ('goal', 'instruction', 'example'):
+                    if name in value:
+                        value[name] = linux_lab.render(value[name])
             if task['kind'] == 'command':
                 value['step'] = min(progress['steps'].get(task['id'], 0), len(task['steps']))
                 value['player'] = player_of(progress, task['id'])
@@ -224,7 +236,8 @@ def catalog(key):
                 value['preview'] = {**task['preview'], 'captures': [fixtures.card(c) for c in task['preview']['captures']]}
             tasks.append(value)
         missions.append({'id': mission['id'], 'title': mission['title'], 'summary': mission['summary'],
-                         'final': bool(mission.get('final')), 'status': status_name, 'tasks': tasks,
+                         'final': bool(mission.get('final')), 'lab': bool(mission.get('lab')),
+                         'status': status_name, 'tasks': tasks,
                          'done': sum(t['completed'] for t in tasks)})
     return {'missions': missions, 'progress': summary(progress), 'record': key[:12], 'dev_reset': settings().dev_reset}
 
@@ -253,7 +266,7 @@ def reveal_hint(task_id: str, request: Request):
         progress['hints'][task_id] = min(progress['hints'].get(task_id, 0) + 1, len(task['hints']))
 
     count = settings().store.update_progress(key, change)['hints'][task_id]
-    return JSONResponse({'hints': task['hints'][:count], 'more': count < len(task['hints'])}, headers=NO_STORE)
+    return JSONResponse({'hints': hints_of(task, count), 'more': count < len(task['hints'])}, headers=NO_STORE)
 
 
 # Sandbox: a server-side model of the dashboard's capture archive, shared by
@@ -501,6 +514,10 @@ def attempt(task_id: str, body: Attempt, request: Request):
     elif kind == 'compare':
         passed, result['fields'] = grade_fields(task, body.answers)
         result['message'] = 'Correct.' if passed else 'Not yet. Check the answer marked below.'
+    elif kind == 'shell':
+        # Graded from the learner's sandboxed shell and workspace, never from
+        # anything the browser claims (see linux_lab.check).
+        passed, result['message'], result['fields'] = linux_lab.check(task, key, body.answers)
     else:
         problem = check_archive(task, sandbox_of(progress, mission, task))
         if problem:
@@ -536,4 +553,5 @@ def reset(request: Request):
 
 def install(app):
     app.include_router(router)
+    app.include_router(linux_lab.router)
     app.add_middleware(AccessGate)

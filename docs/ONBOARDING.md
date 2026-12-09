@@ -1,14 +1,16 @@
 # Website onboarding
 
 Before the Jarvis dashboard opens, each browser completes a short hands-on
-training journey: six missions shown as a map of connected checkpoints. Every
-activity is a small task done with sample data (a dashboard preview, a
-simulated music console, sample captures), followed by brief feedback. The
-server checks each activity and decides when the dashboard unlocks.
+training journey: eight missions shown as a map of connected checkpoints. Most
+activities are small tasks done with sample data (a dashboard preview, a
+simulated music console, sample captures), followed by brief feedback. Two
+missions are the **Linux Lab**: a real, isolated Linux shell per learner, in a
+practice copy of the Jarvis project (see [Linux Lab](#linux-lab)). The server
+checks each activity and decides when the dashboard unlocks.
 
 ```
 OCS /jarvis/ page ─iframe─▶ NetBird proxy (admin PIN) ─▶ Jarvis-Web
-                                                         ├─ /onboarding  mission map + activities
+                                                         ├─ /onboarding  mission map, Linux Lab tab, activities
                                                          └─ /            dashboard, once training is complete
 ```
 
@@ -41,8 +43,11 @@ OCS /jarvis/ page ─iframe─▶ NetBird proxy (admin PIN) ─▶ Jarvis-Web
 | Command checks | `Jarvis-Web/backend/onboarding_commands.py` | Deterministic matcher that mirrors the real router. It handles text only and never executes anything. |
 | Sample captures | `Jarvis-Web/backend/onboarding_fixtures.py` | Drawn SVG scenes, detections, and change events, each labeled `TRAINING SAMPLE · NOT A REAL CAPTURE`. |
 | Progress store | `Jarvis-Web/backend/onboarding_store.py` | Per-browser records in a private JSON state file. |
-| Admin tool | `Jarvis-Web/backend/onboarding_admin.py` | Lists, resets, or deletes training records. |
-| Page | `Jarvis-Web/frontend/onboarding.html`, `onboarding.js` | Mission map and activities. No inline scripts or styles; the DOM is built with `textContent`. |
+| Linux Lab | `Jarvis-Web/backend/linux_lab.py` | Sandboxed shells (bubblewrap inside a limited systemd scope), the terminal API, and the checks for lab activities. |
+| Lab workspace | `Jarvis-Web/backend/linux_lab_workspace.py` | Builds each learner's practice copy: real Jarvis source files, sample capture runs, a training watcher, and a training music adapter. |
+| Admin tool | `Jarvis-Web/backend/onboarding_admin.py` | Lists, resets, or deletes training records. Delete also removes the learner's lab workspace. |
+| Page | `Jarvis-Web/frontend/onboarding.html`, `onboarding.js` | Mission map, Linux Lab tab, and activities. No inline scripts or styles; the DOM is built with `textContent`. |
+| Terminal display | `Jarvis-Web/frontend/vendor/xterm/` | xterm.js 5.5.0 and addon-fit 0.10.0, vendored (MIT). Integrity values are in its `README.md`. |
 | Styles | `Jarvis-Web/frontend/scss/` → `Jarvis-Web/frontend/onboarding.css` | OCS-style component scoped under `.jarvis-onboarding`. |
 
 Only the server decides whether an activity is complete, based on the catalog
@@ -137,6 +142,11 @@ Open <http://127.0.0.1:8000/>. Locally there is no PIN (NetBird is not in the
 path), so the page goes straight to the mission map. Training needs no camera,
 microphone, speaker, Spotify, SAM3, or saved captures.
 
+The Linux Lab also needs `bubblewrap` (`sudo apt install bubblewrap`) and a
+systemd user session for the account running the website (see
+[Server requirements](#server-requirements)). Without them, the Lab tab says
+the lab can't run on this server, and the lab missions can't be completed.
+
 State files from the earlier sign-in version (format version 1) are rejected
 at startup. Move the old `onboarding.json` aside, and every browser will start
 training again.
@@ -151,6 +161,10 @@ training again.
 | `JARVIS_WEB_SERVICE_TOKEN` | for spoken room answers | 32+ random characters | Read-only token for the two room endpoints. |
 | `JARVIS_ROOM_API_TOKEN` | on the assistant | same value as above | Sent by `room_info.py`. |
 | `JARVIS_WEB_DEV_RESET` | development only | `1` | Enables the self-reset link and `POST /api/onboarding/reset`. |
+| `JARVIS_WEB_LAB_PROJECT` | no | `/home/toby/Jarvis` | Where the practice project appears inside the lab shell, and the paths the lessons show. Must look like `/home/<user>/<folder>`; the shell's user and home follow from it. Default `/home/learner/Jarvis`, so no learner is assumed to have a particular account name. |
+| `JARVIS_WEB_LAB_DIR` | no | `/home/jarvis/.local/state/jarvis/web/linux-lab` | Workspaces and templates. Defaults to `linux-lab/` next to `onboarding.json`. Keep it outside the checkout. |
+| `JARVIS_WEB_LAB_MAX_SESSIONS` | no | `8` | Shells running at once (default 8). |
+| `JARVIS_WEB_LAB` | no | `0` | `0` turns the lab off. **The lab missions are required, so with the lab off nobody can finish training** (see [Linux Lab](#linux-lab)). |
 
 - The earlier `JARVIS_WEB_ENROLLMENT_CODE` and `JARVIS_WEB_SESSION_HOURS` are no
   longer used.
@@ -166,11 +180,13 @@ itself, and short feedback. Hints are optional and revealed one at a time.
 | # | Mission | Activities (kind) | What the learner does |
 | --- | --- | --- | --- |
 | 1 | Explore Jarvis | `explore.live`, `explore.saved` (pick) | In a dashboard preview, choose where to see the room right now (the Live view control). Then select the 10:30 bar on the people graph, which reads out the count and opens its matching photo, as on the dashboard. |
-| 2 | Control music | `music.play`, `music.stop` (command) | Type a request for a sample song in a simulated console. Then play a different song and pause it. A player panel shows the simulated state. |
-| 3 | Inspect an image | `images.overlay`, `images.select` (archive) | The day opens on the latest capture. Open the 8:20 capture and switch to Detection overlay. In the 8:30 capture, select "the phone below the window" by clicking the image or using the Object inspector list. |
-| 4 | Understand object changes | `changes.new`, `changes.hidden`, `changes.returned` (compare) | Compare before/after captures, using the same Photo / Detection overlay switch: a new object, a laptop hidden behind a person (not gone), and a laptop back in place. The changes Jarvis recorded appear after a correct answer. |
-| 5 | Find useful evidence | `evidence.filter`, `evidence.returned`, `evidence.unknown` (archive) | Turn on "Captures with changes only" and read the dashboard's "N of M captures on this day shown" line. A training note adds that the rest are hidden, not deleted. Use the filter to find the returned object, then turn it off to find a capture with no change analysis, which means unknown, not unchanged. |
-| 6 | Final challenge | `final.music`, `final.inspect`, `final.explain` | Combined tasks with less guidance: play and stop a song, find and select the chair in the right capture, and explain what happened. Ends with **Enter Jarvis**. |
+| 2 | Linux Lab: find your way | `linux-basics.*` (shell): `root`, `frontend`, `relative`, `find`, `grep`, `less` | Labs 1–2 in the terminal: `pwd`, `ls`, `cd`, relative and absolute paths, `find` (skipping `backups/`), `grep -nE`, and `less`. See [Linux Lab](#linux-lab). |
+| 3 | Control music | `music.play`, `music.stop` (command) | Type a request for a sample song in a simulated console. Then play a different song and pause it. A player panel shows the simulated state. |
+| 4 | Inspect an image | `images.overlay`, `images.select` (archive) | The day opens on the latest capture. Open the 8:20 capture and switch to Detection overlay. In the 8:30 capture, select "the phone below the window" by clicking the image or using the Object inspector list. |
+| 5 | Understand object changes | `changes.new`, `changes.hidden`, `changes.returned` (compare) | Compare before/after captures, using the same Photo / Detection overlay switch: a new object, a laptop hidden behind a person (not gone), and a laptop back in place. The changes Jarvis recorded appear after a correct answer. |
+| 6 | Find useful evidence | `evidence.filter`, `evidence.returned`, `evidence.unknown` (archive) | Turn on "Captures with changes only" and read the dashboard's "N of M captures on this day shown" line. A training note adds that the rest are hidden, not deleted. Use the filter to find the returned object, then turn it off to find a capture with no change analysis, which means unknown, not unchanged. |
+| 7 | Linux Lab: investigate and run | `linux-practice.*` (shell): `open`, `report`, `previous`, `fix`, `messages`, `pipeline`, `processes`, `empty`, `kinds`, `music` | Labs 3–6: a capture run folder and its JSON, editing and running a Python script with nano, the capture pipeline and its processes, and running Jarvis from the terminal. |
+| 8 | Final challenge | `final.music`, `final.inspect`, `final.explain` | Combined tasks with less guidance: play and stop a song, find and select the chair in the right capture, and explain what happened. Ends with **Enter Jarvis**. |
 
 - Missions unlock in order. Locked missions return `409`, and completed missions
   stay open for review.
@@ -188,6 +204,10 @@ itself, and short feedback. Hints are optional and revealed one at a time.
   question complete when the required state is reached.
 - **compare:** the answer is checked against the key. The recorded events are
   shown only after a correct answer.
+- **shell:** the server inspects the learner's own sandbox: the shell's current
+  folder and foreground program, files in the workspace, the training player's
+  log, or the program's behavior on hidden reports. Typed answers are compared
+  with values read from the workspace files. See [Lab checks](#lab-checks).
 
 ### Supported training commands
 
@@ -242,8 +262,13 @@ Expand dialog are left out to keep activities small.
 
 ## Simulation boundaries
 
-- Learner input is matched with regular expressions and stored as text. It is
-  never passed to a shell, `eval`, Python, JavaScript, Spotify, or an AI model.
+- Outside the Linux Lab, learner input is matched with regular expressions and
+  stored as text. It is never passed to a shell, `eval`, Python, JavaScript,
+  Spotify, or an AI model.
+- In the Linux Lab, keystrokes go to the learner's own sandboxed shell, which is
+  a real shell by design. It runs on a practice copy, with no network, no
+  access to the real project, and no hardware (see [Linux Lab](#linux-lab)).
+  Answers are still checked without an AI model.
 - Console replies and the player are labeled **Simulated**, and responses carry
   `simulated: true`. Nothing plays.
 - Captures are SVG fixtures labeled on the image itself. Their categories match
@@ -251,6 +276,122 @@ Expand dialog are left out to keep activities small.
 - Training never reads or writes `Masks/`, `Footage/`, or the object-monitor
   inventory, and never touches the camera. Tests check this by replacing
   subprocess and network calls with stubs that fail.
+
+## Linux Lab
+
+The **Linux Lab** tab sits next to **Missions**. It lists the six labs, a
+command reference, and a free-practice terminal. Labs 1–2 form mission 2 (right
+after Explore Jarvis). Labs 3–6 form mission 7 (before the final challenge).
+Both are required. Finished labs stay open for review, and the terminal stays
+usable after training is complete.
+
+Each lab activity shows its goal, an optional example, one action, and specific
+feedback. The terminal sits under the instructions. **Esc, then Tab** moves
+focus out of the terminal; Tab alone stays in the shell for completion.
+
+| Lab | What the learner does in the shell | Checked by |
+| --- | --- | --- |
+| 1 Navigate | `pwd`, `ls`, `cd` into the project, then into `Jarvis-Web/frontend`, then `cd ../backend` and type its absolute path | the shell's current folder, however it got there |
+| 2 Find and inspect | `find . -name object_monitor.py -not -path '*/backups/*'`; `grep -nE` in `server.py` for where it reads `changes.json`; `less app.js`, search `/api/latest`, quit with `q` | values from the copied files (path, line number, function name); `less` must have been quit |
+| 3 Investigate a capture | `cd Masks/latest`, `ls`, `cat changes.json`, `python3 -m json.tool manifest.json`; name the returned object, count new-object events, copy `previous_capture` and say why it isn't the photo just before | folder, and values from the sample report. The recorded previous capture deliberately isn't the newest earlier run (that run never got a report) |
+| 4 Edit and run Python | open `labs/report_summary.py` in nano, fix the missing colon, delete the DEBUG line with Ctrl+K, add a loop that prints each message; save with Ctrl+O, Enter; leave with Ctrl+X | the program's **behavior**: it runs in a fresh sandbox on four reports (the sample and three hidden ones with 0, 2, and 3 events and random ids). Printing a fixed answer fails |
+| 5 Automatic processing | read `bin/run_sam.sh` (what happens when SAM3 fails); `pgrep -af 'run_sam.sh\|sam3_process.py\|object_monitor.py'`; `find Masks/runs -name changes.json -print` | the PID of the training watcher read from the sandbox; values from the sample runs (an empty result is explained as normal, not a failure) |
+| 6 Jarvis from the terminal | sort tasks into Bash commands, Jarvis voice commands, and website controls; learn that there is no `play` program; play and pause a sample song with `python3 src/jarvis/music/jarvis_spotify.py` | the answers; the training player's log in the workspace |
+
+### What is real and what is training material
+
+- **Real copies:** `src/jarvis/vision/object_monitor.py`,
+  `src/jarvis/vision/sam3_process.py`, `src/jarvis/assistant/jarvis_assistant.py`,
+  `Jarvis-Web/backend/server.py`, `Jarvis-Web/frontend/app.js`, `index.html`,
+  `style.css`, the `bin/` launchers, and the capture timer and services. They are
+  copied unchanged, so line numbers and names match the repository. Tests fail if
+  a lesson names a path that no longer exists, or teaches the old
+  `object_monitor/object_monitor/object_monitor.py` or a separate `~/Jarvis-Web`.
+  The only `object_monitor/backups/` file is a labeled note used to practice skipping backups.
+- **Labeled sample data:** four capture runs in `Masks/runs/` (with `original.jpg`,
+  `combined_overlay.png`, `manifest.json`, `changes.json`, `overlays/`,
+  `raw_masks/`), drawn and stamped `TRAINING SAMPLE`. They follow the SAM3 and
+  object-monitor formats.
+- **Training watcher:** `labs/training-watcher/run_sam.sh` only sleeps, imitating
+  a watcher waiting for photos. It never runs SAM3 or the object monitor.
+- **Training music adapter:** inside the sandbox, `src/jarvis/music/jarvis_spotify.py`
+  is a stand-in that takes the real subcommands and prints the real messages
+  ("Playing … by …", "Music paused."). It keeps state in `~/.lab/music.json`, plays
+  no audio, and contacts no Spotify account. The player panel in Lab 6 shows that state.
+- The voice router (`jarvis_assistant.py`) is shown but not run in the lab,
+  because it would speak and reach other services. The voice-command practice
+  remains its own mission.
+
+### Isolation and limits
+
+Each learner (each training cookie) gets a separate workspace and shell:
+
+- **bubblewrap:** all namespaces unshared (no network), all capabilities dropped;
+  `/usr` read-only; a synthetic `/etc/passwd`; a private `/tmp`, `/proc`, and
+  `/dev`; only the learner's workspace mounted, at `/home/<user>`. Nothing else of
+  the host home, the real checkout, `Masks/`, devices, or credentials is visible.
+  The shell runs as an unprivileged user with a cleared environment.
+- **systemd scope** for each shell: at most 64 tasks, 256 MB of memory, and 50% of one CPU.
+- **prlimit:** 16 MB per file, 256 open files, no core dumps.
+- Program checks run in their own scope (16 tasks, 128 MB, 4 CPU-seconds).
+- Workspace quota: 64 MB or 5000 files. Over that, the shell is stopped until
+  files are removed or the workspace is reset.
+- A shell closes after 20 minutes without typing, or after 2 hours. Files,
+  history, and the current folder are kept and come back with the next shell.
+- At most `JARVIS_WEB_LAB_MAX_SESSIONS` shells run at once. When all are taken, a
+  shell that no browser has shown for 2 minutes gives its place to the new
+  learner (its files are kept). Otherwise the new learner is asked to try again
+  in a few minutes.
+- Workspaces unused for 60 days are removed. **Reset workspace** (two clicks)
+  restores a fresh copy. `onboarding_admin.py delete` removes the workspace too.
+- Every sandbox is started from one long-lived thread. bubblewrap's
+  `--die-with-parent` ends a sandbox when the thread that started it ends, and
+  web requests run on worker threads that are retired when idle. Starting shells
+  from those threads killed them at random. The test
+  `test_a_shell_outlives_the_request_thread_that_started_it` covers this.
+
+### Lab checks
+
+- **Folder checks** read the shell's working directory from `/proc` when the
+  shell is back at its prompt. If `less` or `nano` is still open, the learner is
+  told to quit it first. Any sequence of commands that reaches the folder passes.
+- **Values** (paths, line numbers, function names, ids, counts, the watcher PID)
+  are computed from the files in the workspace, so they follow the copied sources.
+- **Program checks** run the learner's saved script in a new sandbox against
+  hidden reports. Feedback names the problem (syntax error and line, a crash,
+  a timeout, the DEBUG line, a missing, wrong, or extra line). Running the
+  expected command or printing the sample's answer is not enough.
+- Hints never complete an activity.
+
+### Server requirements
+
+- `bwrap` (package `bubblewrap`), `systemd-run`, `prlimit`, and `setsid`, plus
+  Pillow for the website (it draws the sample pictures).
+- A **systemd user session** for the account running the website
+  (`XDG_RUNTIME_DIR` and the user bus), because each shell is a user scope. Run
+  the website as a systemd user service, or enable lingering for that account.
+  Without it, the lab reports that shell limits can't be applied.
+- Unprivileged user namespaces must be allowed. On Ubuntu releases that restrict
+  them with AppArmor, bubblewrap needs the profile Ubuntu ships for it. This was
+  not tested here (the development machine is WSL2 on Ubuntu 26.04 with
+  bubblewrap 0.11.1, where the restriction is absent). No system policy was changed.
+- The website checks all of this the first time the lab is used (it starts a
+  test sandbox) and rechecks a minute after a failure. **If the lab can't run, it says so and
+  never falls back to a simulator, and the lab missions can't be completed, so
+  the dashboard stays locked.** Confirm the lab works on the classroom server
+  before deploying.
+
+### Lab API
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /api/onboarding/lab/status` | — | `{available, reason, running, session, project, home}` |
+| `POST /api/onboarding/lab/start` | `{cols, rows}` | status; starts the learner's shell or returns the running one |
+| `POST /api/onboarding/lab/input` | `{session, data}` (≤ 8192 characters) | `{ok}`; `409` if that shell has closed |
+| `POST /api/onboarding/lab/resize` | `{session, cols, rows}` | `{ok}` |
+| `GET /api/onboarding/lab/stream?session=&offset=` | — | raw terminal output for up to 240 s; the `X-Lab-Offset` header gives the starting offset, and the page reconnects |
+| `POST /api/onboarding/lab/reset` | — | status; workspace restored |
+| `GET /api/onboarding/lab/music` | — | the training player's state and log |
 
 ## Adding or editing an activity
 
@@ -363,6 +504,17 @@ cd Jarvis-Web && ../.venv-test/bin/python -m unittest discover -s tests && cd ..
 
 `test_onboarding_commands.py` covers command variations, wrong arguments, the
 common mistakes, the simulated replies, and parity with the real router.
+
+`test_linux_lab.py` covers the workspace (copies match the repository, current
+paths only, sample runs follow the SAM3 and monitor formats, labels), the lab
+catalog (placement, configured project root), and, when bubblewrap and a
+systemd user session are available, real sandboxes: isolation and limits,
+folder checks reached in different ways, quitting `less`, the watcher PID,
+program checks on hidden reports (hard-coded output and endless loops fail),
+persistence and reset, the terminal API, idle, quota, and capacity rules, a
+restarted shell keeping its own output, and a shell outliving the request
+thread that started it. Without bubblewrap those tests are skipped, and the
+"lab unavailable" behavior is tested instead.
 `test_live_view.py` and `test_face_privacy.py` set up a browser that has
 finished training before they test the existing routes.
 
@@ -379,4 +531,16 @@ only `requirements/test.txt`), so run them locally.
 - The dashboard page requests `/favicon.ico`, which doesn't exist, so the
   browser logs a 404. This predates onboarding.
 - Testing used automated keyboard, focus, and layout checks in headless Edge at
-  1366 px and 390 px. No screen reader or real phone was used.
+  1366 px and 390 px, including typing into the lab terminal, editing with nano,
+  and quitting less. No screen reader or real phone was used.
+- **The lab missions are required.** On a server where the lab can't run, or
+  with `JARVIS_WEB_LAB=0`, nobody can finish training. Whether there should be a
+  fallback for that case is undecided; none was added.
+- The lab was tested only on the development machine (WSL2, Ubuntu 26.04).
+  The classroom server's bubblewrap, user-namespace policy, and systemd user
+  session have not been checked.
+- Shells run inside the website process's user account, separated by
+  bubblewrap and systemd limits. They are not virtual machines. A kernel flaw in
+  namespaces would affect this isolation.
+- The default limit is 8 shells at once. Raise `JARVIS_WEB_LAB_MAX_SESSIONS` for
+  a larger class, within the server's memory (up to 256 MB per shell).

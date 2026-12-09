@@ -1,0 +1,1614 @@
+.jarvis-onboarding {
+  color: #e3f5fc;
+}
+.jarvis-onboarding :focus-visible {
+  outline: 2px solid #6ee6ff;
+  outline-offset: 3px;
+}
+.jarvis-onboarding .jarvis-onboarding__topbar-link {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__main {
+  display: block;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 50px 20px 60px;
+}
+.jarvis-onboarding .jarvis-onboarding__main:focus {
+  outline: none;
+}
+.jarvis-onboarding .jarvis-onboarding__loading,
+.jarvis-onboarding .jarvis-onboarding__muted {
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__primary {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
+  font-weight: 600;
+  text-decoration: none;
+}
+.jarvis-onboarding .jarvis-onboarding__primary:hover {
+  border-color: #e3f5fc;
+  background: rgb(56.9019607843%, 91.9607843137%, 99.6470588235%);
+}
+.jarvis-onboarding .jarvis-onboarding__tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  color: #9cb9c9;
+  font: 10px/1.6 Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__intro {
+  max-width: 560px;
+}
+.jarvis-onboarding .jarvis-onboarding__intro h1 {
+  margin-bottom: 10px;
+}
+.jarvis-onboarding .jarvis-onboarding__lead {
+  color: #9cb9c9;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 15px;
+  max-width: 560px;
+  margin-top: 30px;
+  font-size: 13px;
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__progress p {
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__progress .jarvis-onboarding__progress-note {
+  flex-basis: 100%;
+  margin: 0;
+  white-space: normal;
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress {
+  flex: 1;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  accent-color: #6ee6ff;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress::-webkit-progress-bar {
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress::-webkit-progress-value {
+  background: #6ee6ff;
+  border-radius: 999px;
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress::-moz-progress-bar {
+  background: #6ee6ff;
+  border-radius: 999px;
+}
+.jarvis-onboarding .jarvis-onboarding__map {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 50px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint {
+  position: relative;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint::before {
+  content: "";
+  position: absolute;
+  top: 33px;
+  right: 50%;
+  left: -50%;
+  height: 2px;
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint:first-child::before {
+  display: none;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint.is-completed + .jarvis-onboarding__checkpoint::before {
+  background: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: center;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button:hover {
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button:hover .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button[aria-disabled=true] {
+  cursor: not-allowed;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button[aria-disabled=true]:hover .jarvis-onboarding__marker {
+  border-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 50%;
+  background: #060d15;
+  color: #9cb9c9;
+  font: 600 18px/1 Consolas, "Liberation Mono", monospace;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-state {
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .is-completed .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
+}
+.jarvis-onboarding .is-current .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+  color: #e3f5fc;
+  box-shadow: 0 0 0 6px rgba(110, 230, 255, 0.12);
+}
+.jarvis-onboarding .is-current .jarvis-onboarding__checkpoint-state {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .is-locked .jarvis-onboarding__checkpoint-title {
+  color: #9cb9c9;
+  font-weight: 500;
+}
+.jarvis-onboarding .jarvis-onboarding__map-note {
+  min-height: 1.5em;
+  color: #ffc27a;
+  font-size: 13px;
+  text-align: center;
+}
+.jarvis-onboarding .jarvis-onboarding__next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "eyebrow action" "title action" "summary action" "meta action";
+  column-gap: 30px;
+  align-items: center;
+  margin-top: 20px;
+  padding: 30px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-left: 3px solid #6ee6ff;
+  border-radius: 12px;
+  background: #0b1824;
+}
+.jarvis-onboarding .jarvis-onboarding__next .eyebrow {
+  grid-area: eyebrow;
+  margin-bottom: 6px;
+}
+.jarvis-onboarding .jarvis-onboarding__next h2 {
+  grid-area: title;
+}
+.jarvis-onboarding .jarvis-onboarding__next .jarvis-onboarding__primary {
+  grid-area: action;
+}
+.jarvis-onboarding .jarvis-onboarding__next.is-complete {
+  border-left-color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__next-summary {
+  grid-area: summary;
+  margin-top: 6px;
+  color: #9cb9c9;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__next-meta {
+  grid-area: meta;
+  margin-top: 8px;
+  color: #9cb9c9;
+  font: 11px/1.6 Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-head .eyebrow {
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__where-context {
+  margin: 2px 0 0;
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__pager {
+  display: flex;
+  gap: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__pager-button {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__pager-button[aria-disabled=true] {
+  color: #9cb9c9;
+  opacity: 0.6;
+  cursor: default;
+}
+.jarvis-onboarding .jarvis-onboarding__back {
+  padding-left: 0;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__step.is-done {
+  border-color: #6ee6ff;
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__step[aria-current=step] {
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__activity {
+  padding: 30px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 12px;
+  background: #0b1824;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-header h2:focus {
+  outline: none;
+}
+.jarvis-onboarding .jarvis-onboarding__done-badge {
+  color: #8ddba4;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__goal {
+  flex-basis: 100%;
+  color: #9cb9c9;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__instruction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.jarvis-onboarding .jarvis-onboarding__instruction-label {
+  color: #6ee6ff;
+  font: 11px/1.5 Consolas, "Liberation Mono", monospace;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__result {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border-left: 3px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  background: #060d15;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__result[data-tone=success] {
+  border-left-color: #8ddba4;
+  background: rgb(11.4509803922%, 20.1176470588%, 21.1450980392%);
+}
+.jarvis-onboarding .jarvis-onboarding__result[data-tone=error] {
+  border-left-color: #ff9a7d;
+  background: rgb(17.7098039216%, 16.5490196078%, 19.0039215686%);
+}
+.jarvis-onboarding .jarvis-onboarding__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__actions [data-nav] {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__hint-button[aria-disabled=true] {
+  color: #9cb9c9;
+  cursor: default;
+}
+.jarvis-onboarding .jarvis-onboarding__hints {
+  margin: 12px 0 0;
+  padding: 12px 15px 12px 30px;
+  border-radius: 8px;
+  background: #060d15;
+  color: #9cb9c9;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__hints li + li {
+  margin-top: 6px;
+}
+.jarvis-onboarding .jarvis-onboarding__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__toolbar .jarvis-onboarding__tag {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.jarvis-onboarding .jarvis-onboarding__filter input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__questions {
+  margin-top: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__field legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__field + .jarvis-onboarding__field {
+  margin-top: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.jarvis-onboarding .jarvis-onboarding__chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.jarvis-onboarding .jarvis-onboarding__chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 999px;
+  background: #102332;
+  font-size: 14px;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__chip:hover span {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__chip input:focus-visible + span {
+  outline: 2px solid #6ee6ff;
+  outline-offset: 2px;
+}
+.jarvis-onboarding .jarvis-onboarding__chip input:checked + span {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+}
+.jarvis-onboarding .jarvis-onboarding__chip.is-right span {
+  border-color: #8ddba4;
+  background: rgb(11.4509803922%, 20.1176470588%, 21.1450980392%);
+}
+.jarvis-onboarding .jarvis-onboarding__chip.is-wrong span {
+  border-color: #ff9a7d;
+  background: rgb(17.7098039216%, 16.5490196078%, 19.0039215686%);
+}
+.jarvis-onboarding .jarvis-onboarding__events,
+.jarvis-onboarding .jarvis-onboarding__reveal {
+  margin-top: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__events h3,
+.jarvis-onboarding .jarvis-onboarding__reveal h3 {
+  margin-bottom: 8px;
+  color: #9cb9c9;
+  font-size: 12px;
+  font-weight: 500;
+}
+.jarvis-onboarding .jarvis-onboarding__event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid #6ee6ff;
+  background: #060d15;
+  font: 12px/1.6 Consolas, "Liberation Mono", monospace;
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__event + .jarvis-onboarding__event {
+  margin-top: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__event strong {
+  font-family: inherit;
+}
+.jarvis-onboarding .jarvis-onboarding__event.is-missing {
+  border-left-color: #ff9a7d;
+}
+.jarvis-onboarding .jarvis-onboarding__event.is-returned {
+  border-left-color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__event.is-people {
+  border-left-color: #ffc27a;
+}
+.jarvis-onboarding .jarvis-onboarding__event.is-none, .jarvis-onboarding .jarvis-onboarding__event.is-unknown {
+  border-left-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__preview {
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 15px;
+  padding: 12px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__preview-brand {
+  font: 700 12px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 1.2px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-link {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-color: transparent;
+  background: transparent;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-link:hover {
+  border-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #0b1824;
+  transition: border-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel h3 {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel.is-highlighted {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-graph {
+  grid-column: 1/-1;
+}
+.jarvis-onboarding .jarvis-onboarding__bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  align-items: end;
+  height: 150px;
+}
+.jarvis-onboarding .jarvis-onboarding__bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__bar:hover {
+  background: rgba(110, 230, 255, 0.06);
+}
+.jarvis-onboarding .jarvis-onboarding__bar:hover .jarvis-onboarding__bar-fill {
+  background: rgb(31.4901960784%, 65.9607843137%, 74.2352941176%);
+}
+.jarvis-onboarding .jarvis-onboarding__bar[aria-pressed=true] .jarvis-onboarding__bar-fill {
+  background: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__bar-fill {
+  display: block;
+  min-height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: rgb(21.7843137255%, 45.7647058824%, 52.7647058824%);
+  transition: background-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p0 .jarvis-onboarding__bar-fill {
+  height: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p1 .jarvis-onboarding__bar-fill {
+  height: 28%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p2 .jarvis-onboarding__bar-fill {
+  height: 50%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p3 .jarvis-onboarding__bar-fill {
+  height: 72%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p4 .jarvis-onboarding__bar-fill {
+  height: 86%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--blank .jarvis-onboarding__bar-fill {
+  height: 4px;
+  border: 1px dashed rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-note {
+  margin: 0 0 10px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo {
+  margin: 0 0 10px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #6ee6ff;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo figcaption {
+  margin-top: 4px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__bar-time {
+  color: #9cb9c9;
+  font: 10px Consolas, "Liberation Mono", monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-readout {
+  margin-top: 12px;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__live-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+  border-radius: 6px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__live-screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.jarvis-onboarding .jarvis-onboarding__tag--over {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(6, 13, 21, 0.85);
+}
+.jarvis-onboarding .jarvis-onboarding__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(9.7490196078%, 20.7215686275%, 26.1411764706%);
+}
+.jarvis-onboarding .jarvis-onboarding__music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__console {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__console-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__console-log {
+  flex: 1;
+  min-height: 168px;
+  max-height: 260px;
+  padding: 12px 15px;
+  font: 13px/1.7 Consolas, "Liberation Mono", monospace;
+  overflow-y: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__console-log p {
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__console-note {
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__console-you {
+  margin-top: 8px;
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__console-jarvis {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__console-jarvis .jarvis-onboarding__tag {
+  padding: 0 4px;
+  font-size: 9px;
+}
+.jarvis-onboarding .jarvis-onboarding__console-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__console-line label {
+  padding-left: 6px;
+  color: #6ee6ff;
+  font: 13px Consolas, "Liberation Mono", monospace;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__console-line input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  background: #0b1824;
+  font: 14px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__player .eyebrow {
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing .jarvis-onboarding__player-state {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing .jarvis-onboarding__player-disc {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+}
+.jarvis-onboarding .jarvis-onboarding__player-disc {
+  width: 64px;
+  height: 64px;
+  margin: 6px 0;
+  border: 2px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 50%;
+  background: #0b1824;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__player-state {
+  color: #9cb9c9;
+  font: 600 13px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__player-title {
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__player-artist,
+.jarvis-onboarding .jarvis-onboarding__player-note {
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__player-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  color: #9cb9c9;
+  font-size: 13px;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__player-steps .is-done {
+  color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__archive {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__archive-list {
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__count {
+  margin-bottom: 8px;
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__captures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__capture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border-color: transparent;
+  background: #060d15;
+  text-align: left;
+}
+.jarvis-onboarding .jarvis-onboarding__capture img {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 48px;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__capture[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(9.7490196078%, 20.7215686275%, 26.1411764706%);
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text small {
+  color: #9cb9c9;
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text .has-changes {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text .is-unknown {
+  color: #ffc27a;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer {
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.jarvis-onboarding .jarvis-onboarding__inspectable {
+  cursor: crosshair;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-label {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 8px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  background: rgba(6, 13, 21, 0.88);
+  font: 11px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-empty {
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__object {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__object[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__selection {
+  margin-top: 8px;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__selection strong {
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__list-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__count--note {
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__latest {
+  color: #6ee6ff;
+  font: 10px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.5px;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer-footer > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-step {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-position {
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__inspector {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.jarvis-onboarding .jarvis-onboarding__inspector-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.jarvis-onboarding .jarvis-onboarding__object small {
+  margin-left: 6px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frames {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frame {
+  min-width: 0;
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frame figcaption {
+  margin-top: 6px;
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__side-switch {
+  display: none;
+}
+.jarvis-onboarding .jarvis-onboarding__tabs {
+  display: flex;
+  gap: 6px;
+  margin-left: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__tabs a {
+  padding: 6px 12px;
+  border-bottom: 2px solid transparent;
+  color: #9cb9c9;
+  font-size: 14px;
+  text-decoration: none;
+}
+.jarvis-onboarding .jarvis-onboarding__tabs a:hover {
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__tabs a[aria-current=page] {
+  border-bottom-color: #6ee6ff;
+  color: #e3f5fc;
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-tag {
+  color: #6ee6ff;
+  font: 10px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__labs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 30px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-card {
+  padding: 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #0b1824;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-card h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-card.is-done {
+  border-color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-card.is-locked {
+  opacity: 0.72;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-state {
+  margin: 6px 0 12px;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-tasks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #102332;
+  text-align: left;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task:hover {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task.is-done .jarvis-onboarding__lab-task-mark {
+  color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task[aria-disabled=true] {
+  cursor: not-allowed;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task[aria-disabled=true]:hover {
+  border-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__lab-task-mark {
+  width: 1.2em;
+  color: #9cb9c9;
+  font-family: Consolas, "Liberation Mono", monospace;
+  text-align: center;
+}
+.jarvis-onboarding .jarvis-onboarding__reference {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #0b1824;
+}
+.jarvis-onboarding .jarvis-onboarding__reference summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.jarvis-onboarding .jarvis-onboarding__reference table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.jarvis-onboarding .jarvis-onboarding__reference td {
+  padding: 6px 10px 6px 0;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  vertical-align: top;
+}
+.jarvis-onboarding .jarvis-onboarding__reference code {
+  color: #6ee6ff;
+  font-family: Consolas, "Liberation Mono", monospace;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-practice {
+  margin-top: 30px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-practice h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.jarvis-onboarding .jarvis-onboarding__example {
+  margin: 0 0 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__example figcaption {
+  padding: 6px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__example pre {
+  margin: 0;
+  padding: 12px 15px;
+  color: #6ee6ff;
+  font: 14px/1.6 Consolas, "Liberation Mono", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-work.has-player {
+  grid-template-columns: minmax(0, 1fr) 240px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-title {
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-reset {
+  margin-left: auto;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-body {
+  height: clamp(10rem, 100vh - 28rem, 20rem);
+  padding: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-body .xterm {
+  height: 100%;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-practice .jarvis-onboarding__terminal-body {
+  height: 22rem;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-cwd {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #6ee6ff;
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 6px 15px;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-foot p {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-foot .jarvis-onboarding__terminal-keys {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab {
+  max-width: none;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 26rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 15px 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="0"] .jarvis-onboarding__terminal-body {
+  height: 144px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="0"] .jarvis-onboarding__lab-guide {
+  max-height: 208px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="1"] .jarvis-onboarding__terminal-body {
+  height: 160px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="1"] .jarvis-onboarding__lab-guide {
+  max-height: 224px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="2"] .jarvis-onboarding__terminal-body {
+  height: 176px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="2"] .jarvis-onboarding__lab-guide {
+  max-height: 240px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="3"] .jarvis-onboarding__terminal-body {
+  height: 192px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="3"] .jarvis-onboarding__lab-guide {
+  max-height: 256px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="4"] .jarvis-onboarding__terminal-body {
+  height: 208px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="4"] .jarvis-onboarding__lab-guide {
+  max-height: 272px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="5"] .jarvis-onboarding__terminal-body {
+  height: 224px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="5"] .jarvis-onboarding__lab-guide {
+  max-height: 288px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="6"] .jarvis-onboarding__terminal-body {
+  height: 240px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="6"] .jarvis-onboarding__lab-guide {
+  max-height: 304px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="7"] .jarvis-onboarding__terminal-body {
+  height: 256px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="7"] .jarvis-onboarding__lab-guide {
+  max-height: 320px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="8"] .jarvis-onboarding__terminal-body {
+  height: 272px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="8"] .jarvis-onboarding__lab-guide {
+  max-height: 336px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="9"] .jarvis-onboarding__terminal-body {
+  height: 288px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="9"] .jarvis-onboarding__lab-guide {
+  max-height: 352px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="10"] .jarvis-onboarding__terminal-body {
+  height: 304px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="10"] .jarvis-onboarding__lab-guide {
+  max-height: 368px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="11"] .jarvis-onboarding__terminal-body {
+  height: 320px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout[data-height="11"] .jarvis-onboarding__lab-guide {
+  max-height: 384px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout.is-terminal-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.jarvis-onboarding .jarvis-onboarding__lab-layout.is-terminal-only .jarvis-onboarding__lab-guide {
+  display: none;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+  overflow-y: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-guide .jarvis-onboarding__example {
+  flex-shrink: 0;
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  align-items: start;
+  gap: 12px 20px;
+  margin-top: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__field + .jarvis-onboarding__field {
+  margin-top: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__chips {
+  gap: 6px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__chip span {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__text-input {
+  min-height: 34px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__actions .jarvis-onboarding__result {
+  flex: 1 1 18rem;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.jarvis-onboarding .jarvis-onboarding__example-start.is-here {
+  color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__example-start.is-elsewhere {
+  color: #ffc27a;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary dl {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary dt {
+  display: inline;
+  margin-right: 6px;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary dd {
+  display: inline;
+  margin: 0;
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary code {
+  color: #6ee6ff;
+  font-family: Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__glossary-title {
+  margin: 0;
+  color: #9cb9c9;
+  font: 11px/1.5 Consolas, "Liberation Mono", monospace;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-off {
+  padding: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-off p + p {
+  margin-top: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-status,
+.jarvis-onboarding .jarvis-onboarding__terminal-keys {
+  margin: 0;
+  padding: 6px 15px;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__terminal-status:empty {
+  display: none;
+}
+.jarvis-onboarding .jarvis-onboarding__player-log {
+  margin: 0;
+  padding: 0;
+  color: #9cb9c9;
+  font: 11px/1.5 Consolas, "Liberation Mono", monospace;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__player-log .is-error {
+  color: #ff9a7d;
+}
+.jarvis-onboarding .jarvis-onboarding__field--input {
+  display: grid;
+  gap: 6px;
+  max-width: 34rem;
+}
+.jarvis-onboarding .jarvis-onboarding__field--input.is-right .jarvis-onboarding__text-input {
+  border-color: #8ddba4;
+  background: rgb(11.4509803922%, 20.1176470588%, 21.1450980392%);
+}
+.jarvis-onboarding .jarvis-onboarding__field--input.is-wrong .jarvis-onboarding__text-input {
+  border-color: #ff9a7d;
+  background: rgb(17.7098039216%, 16.5490196078%, 19.0039215686%);
+}
+.jarvis-onboarding .jarvis-onboarding__field-label {
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__text-input {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 6px;
+  background: #102332;
+  color: #e3f5fc;
+  font: 14px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__field-note {
+  margin: 6px 0 0;
+  color: #ff9a7d;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__lab-progress {
+  margin-top: 8px;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+@media (max-width: 999px) {
+  .jarvis-onboarding .jarvis-onboarding__lab-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__lab-guide {
+    overflow: visible;
+  }
+}
+@media (max-height: 820px) {
+  .jarvis-onboarding .topbar {
+    min-height: 56px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__main {
+    padding-top: 20px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__terminal-head {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__terminal-reset {
+    min-height: 28px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__activity-header h2 {
+    margin: 0;
+    font-size: 21px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-head {
+    margin-bottom: 8px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__activity {
+    padding: 20px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__questions {
+    margin-top: 10px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__goal {
+    margin: 6px 0 0;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__instruction {
+    margin: 12px 0;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity-view.is-lab .jarvis-onboarding__actions {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .jarvis-onboarding .jarvis-onboarding__main {
+    padding: 30px 15px 60px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__map {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 30px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__labs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__lab-work.has-player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__tabs {
+    margin-left: 8px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__checkpoint::before {
+    top: -50%;
+    right: auto;
+    bottom: 50%;
+    left: 31px;
+    width: 2px;
+    height: auto;
+  }
+  .jarvis-onboarding .jarvis-onboarding__checkpoint-button {
+    flex-direction: row;
+    gap: 15px;
+    padding: 6px;
+    text-align: left;
+  }
+  .jarvis-onboarding .jarvis-onboarding__next {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "eyebrow" "title" "summary" "meta" "action";
+    padding: 20px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__next .jarvis-onboarding__primary {
+    justify-self: start;
+    margin-top: 15px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity {
+    padding: 20px 15px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__steps {
+    margin-left: 0;
+  }
+  .jarvis-onboarding .jarvis-onboarding__music,
+  .jarvis-onboarding .jarvis-onboarding__archive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__captures {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__captures li {
+    flex: 0 0 auto;
+  }
+  .jarvis-onboarding .jarvis-onboarding__capture {
+    width: auto;
+  }
+  .jarvis-onboarding .jarvis-onboarding__compare-frames {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__compare-frames[data-side=before] .is-after, .jarvis-onboarding .jarvis-onboarding__compare-frames[data-side=after] .is-before {
+    display: none;
+  }
+  .jarvis-onboarding .jarvis-onboarding__side-switch {
+    display: flex;
+  }
+}
+@media (max-width: 480px) {
+  .jarvis-onboarding .jarvis-onboarding__preview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__bar-time {
+    font-size: 9px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__bar:nth-child(even) .jarvis-onboarding__bar-time {
+    visibility: hidden;
+  }
+  .jarvis-onboarding .jarvis-onboarding__console-line label {
+    display: none;
+  }
+  .jarvis-onboarding .jarvis-onboarding__actions [data-nav] {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-onboarding * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

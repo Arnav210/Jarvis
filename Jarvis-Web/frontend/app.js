@@ -707,4 +707,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&liveContro
 window.addEventListener('pagehide',()=>stopLiveView());
 
 
+// The server gates every dashboard API on finished training. If this browser's
+// training record is reset or lost, return to training instead of showing blanks.
+async function checkTraining(){try{const response=await fetch('/api/onboarding/status',{cache:'no-store'});if(response.status===403){location.assign('/onboarding');return;}if(!response.ok)return;const status=await response.json();if(!status.unlocked)location.assign('/onboarding');}catch{}}
+setInterval(checkTraining,60000);
+
 renderDisplay();renderGallery();renderOccupancy();poll();setInterval(updateFreshness,30000);

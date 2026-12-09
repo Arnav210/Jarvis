@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'backend'))
 spec = importlib.util.spec_from_file_location('live_test_server', Path(__file__).resolve().parents[1]/'backend/server.py')
 server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(server)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from onboarding_support import trained_browser, temporary_settings
 
 
 class SyntheticFeed:
@@ -27,11 +29,15 @@ class SyntheticFeed:
 
 
 class LiveViewTests(unittest.TestCase):
+    def setUp(self):
+        # The live stream requires a learner who finished onboarding.
+        temporary_settings(self)
+
     def test_stream_is_video_only_and_preserves_jpeg_bytes(self):
         jpeg = b'\xff\xd8synthetic-video-frame\xff\xd9'
         feed = SyntheticFeed([jpeg])
         with patch.object(server, 'FACE_BLUR_ENABLED', False), patch.object(server, 'urlopen', return_value=feed) as connect, patch.object(server.subprocess, 'Popen', side_effect=AssertionError('Do not start a camera or microphone')):
-            with TestClient(server.app) as client:
+            with trained_browser(self, TestClient(server.app)) as client:
                 response = client.get('/api/live/stream.mjpg?url=https://invalid.example')
         self.assertEqual(response.status_code, 200)
         self.assertIn(jpeg, response.content)
@@ -44,7 +50,7 @@ class LiveViewTests(unittest.TestCase):
 
     def test_unavailable_feed_returns_retryable_error(self):
         with patch.object(server, 'FACE_BLUR_ENABLED', False), patch.object(server, 'urlopen', side_effect=OSError('offline')):
-            with TestClient(server.app) as client:
+            with trained_browser(self, TestClient(server.app)) as client:
                 response = client.get('/api/live/stream.mjpg')
         self.assertEqual(response.status_code, 503)
         self.assertIn('unavailable', response.json()['detail'])
@@ -53,7 +59,7 @@ class LiveViewTests(unittest.TestCase):
     def test_unexpected_upstream_content_is_not_forwarded(self):
         feed = SyntheticFeed([b'not a video'], 'text/html')
         with patch.object(server, 'FACE_BLUR_ENABLED', False), patch.object(server, 'urlopen', return_value=feed):
-            with TestClient(server.app) as client:
+            with trained_browser(self, TestClient(server.app)) as client:
                 response = client.get('/api/live/stream.mjpg')
         self.assertEqual(response.status_code, 503)
         self.assertTrue(feed.closed)
@@ -61,7 +67,7 @@ class LiveViewTests(unittest.TestCase):
 
     def test_face_privacy_cannot_be_bypassed_by_live_view(self):
         with patch.object(server, 'FACE_BLUR_ENABLED', True), patch.object(server, 'urlopen') as connect:
-            with TestClient(server.app) as client:
+            with trained_browser(self, TestClient(server.app)) as client:
                 response = client.get('/api/live/stream.mjpg')
         self.assertEqual(response.status_code, 503)
         connect.assert_not_called()

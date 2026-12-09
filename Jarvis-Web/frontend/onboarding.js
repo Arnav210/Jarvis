@@ -72,6 +72,17 @@
     }
     return null;
   }
+  // "Labs 1–2": the labs a Linux Lab mission is made of.
+  function labRange(mission) {
+    const labs = [...new Set(mission.tasks.map(t => t.lab))].sort((a, b) => a - b);
+    return labs.length === 1 ? `Lab ${labs[0]}` : `Labs ${labs[0]}–${labs[labs.length - 1]}`;
+  }
+  // Lab activities and missions are counted separately; say how they relate.
+  function labProgressText() {
+    const tasks = labMissions().flatMap(m => m.tasks);
+    const parts = labMissions().map(m => `${labRange(m)} = Mission ${missionNumber(m)}`);
+    return `Linux Lab: ${tasks.filter(t => t.completed).length} of ${tasks.length} lab activities done (${parts.join(', ')})`;
+  }
   function setTab(name) {
     for (const [id, tab] of [['tab-missions', 'missions'], ['tab-lab', 'lab']]) {
       if (tab === name) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
@@ -92,6 +103,7 @@
     $('progress-text').textContent = `${p.completed_missions} of ${p.total_missions} missions complete`;
     $('progress-meter').max = p.total_missions;
     $('progress-meter').value = p.completed_missions;
+    $('lab-progress-text').textContent = labProgressText();
     $('open-jarvis').hidden = !p.unlocked;
     $('map-note').textContent = '';
     const map = $('map');
@@ -106,7 +118,7 @@
       const text = el('span', `${B}checkpoint-text`);
       const started = mission.status === 'current' && mission.done ? `${mission.done} of ${mission.tasks.length} done` : STATE_TEXT[mission.status];
       text.append(el('span', `${B}checkpoint-title`, mission.title), el('span', `${B}checkpoint-state`, started));
-      if (mission.lab) text.append(el('span', `${B}checkpoint-tag`, 'Linux Lab'));
+      if (mission.lab) text.append(el('span', `${B}checkpoint-tag`, `Linux ${labRange(mission)}`));
       node.append(marker, text);
       node.setAttribute('aria-label', `Mission ${number}: ${mission.title}. ${started}.`);
       if (mission.status === 'current') node.setAttribute('aria-current', 'step');
@@ -160,19 +172,25 @@
     setTab(shellTask ? 'lab' : 'missions');
     const root = $('activity-view');
     if (shell.panel && root.contains(shell.panel)) shell.panel.remove(); // kept alive, re-mounted below
+    shell.onCwd = null;
     root.replaceChildren();
+    root.classList.toggle('is-lab', shellTask);
     document.title = `${task.title} · Jarvis3000 Training`;
     view = {mission, index, task, parts: {}};
 
     const head = el('div', `${B}activity-head`);
     const back = shellTask ? button(`text-button ${B}back`, '← Linux Lab', () => { location.hash = 'lab'; })
       : button(`text-button ${B}back`, '← Mission map', () => { location.hash = 'map'; });
-    const where = el('p', 'eyebrow', shellTask ? `Lab ${task.lab} · ${LAB_NAMES[task.lab]} · Mission ${missionNumber(mission)}`
-      : `Mission ${missionNumber(mission)} · ${mission.title}`);
+    // Where this activity sits: its lab (Linux Lab) or its mission, then what it counts toward.
+    const where = el('div', `${B}where`);
+    const eyebrow = el('p', 'eyebrow');
+    const context = el('p', `${B}where-context`);
+    where.append(eyebrow, context);
     const steps = el('ol', `${B}steps`);
-    steps.setAttribute('aria-label', 'Activities in this mission');
-    head.append(back, where, steps);
-    view.parts.steps = steps;
+    const pager = el('nav', `${B}pager`);
+    pager.setAttribute('aria-label', 'Previous and next activity');
+    head.append(back, where, steps, pager);
+    Object.assign(view.parts, {steps, eyebrow, context, pager});
 
     const article = el('article', `${B}activity`);
     const header = el('header', `${B}activity-header`);
@@ -211,20 +229,43 @@
     result.textContent = text;
     result.dataset.tone = tone || '';
     result.hidden = !text;
+    if (view.task.kind === 'shell') requestAnimationFrame(sizeTerminal);
   }
 
+  // The activities Previous and Next walk through. In the Linux Lab: every lab
+  // activity in lab order (Labs 1-2 and 3-6 belong to different missions).
+  // Elsewhere: the journey in mission-map order.
+  function track(mission) {
+    const missions = mission.lab ? labMissions() : data.missions;
+    return missions.flatMap(m => m.tasks.map((task, index) => ({mission: m, index, task})));
+  }
   function renderChrome() {
     const {mission, index, task, parts} = view;
+    const total = data.missions.length;
+    const number = missionNumber(mission);
+    // Dots: this lab's activities in the Linux Lab, this mission's elsewhere.
+    const siblings = mission.tasks.map((item, i) => ({item, i})).filter(({item}) => !mission.lab || item.lab === task.lab);
+    const position = siblings.findIndex(({i}) => i === index) + 1;
+    if (mission.lab) {
+      parts.eyebrow.textContent = `Linux Lab ${task.lab} of ${Object.keys(LAB_NAMES).length} · ${LAB_NAMES[task.lab]} · activity ${position} of ${siblings.length}`;
+      parts.context.textContent = `Counts toward Mission ${number} of ${total}, ${mission.title}: ${mission.done} of ${mission.tasks.length} activities done`;
+      parts.steps.setAttribute('aria-label', `Activities in Lab ${task.lab}`);
+    } else {
+      parts.eyebrow.textContent = `Mission ${number} of ${total} · ${mission.title}`;
+      parts.context.textContent = `Activity ${position} of ${siblings.length} · ${mission.done} of ${mission.tasks.length} done`;
+      parts.steps.setAttribute('aria-label', `Activities in Mission ${number}`);
+    }
     parts.steps.replaceChildren();
-    mission.tasks.forEach((item, i) => {
+    siblings.forEach(({item, i}, n) => {
       const li = el('li');
-      const dot = button(`${B}step${item.completed ? ' is-done' : ''}`, item.completed ? '✓' : String(i + 1),
+      const dot = button(`${B}step${item.completed ? ' is-done' : ''}`, item.completed ? '✓' : String(n + 1),
                          () => { location.hash = taskHash(mission, i); });
-      dot.setAttribute('aria-label', `Activity ${i + 1}: ${item.title}${item.completed ? ', done' : ''}`);
+      dot.setAttribute('aria-label', `Activity ${n + 1}: ${item.title}${item.completed ? ', done' : ''}`);
       if (i === index) dot.setAttribute('aria-current', 'step');
       li.append(dot);
       parts.steps.append(li);
     });
+    renderPager();
     parts.badge.hidden = !task.completed;
     // Actions: the activity's own check button (if any) stays first.
     parts.actions.querySelectorAll('[data-nav]').forEach(node => node.remove());
@@ -241,6 +282,35 @@
                    () => { location.hash = following && following.status !== 'locked' ? missionHash(following) : 'map'; });
     }
     if (nav) { nav.dataset.nav = 'true'; parts.actions.append(nav); }
+    if (task.kind === 'shell') requestAnimationFrame(sizeTerminal);
+  }
+
+  function renderPager() {
+    const {mission, task, parts} = view;
+    const items = track(mission);
+    const at = items.findIndex(item => item.task.id === task.id);
+    const describe = item => item.mission.lab ? `Lab ${item.task.lab}: ${item.task.title}` : `${item.task.title} (Mission ${missionNumber(item.mission)})`;
+    parts.pager.replaceChildren();
+    for (const [step, text] of [[-1, '← Previous'], [1, 'Next →']]) {
+      const target = items[at + step];
+      const control = button(`text-button ${B}pager-button`, text);
+      const which = step < 0 ? 'Previous' : 'Next';
+      if (!target) {
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-label', `${which} activity: none, this is the ${step < 0 ? 'first' : 'last'} one`);
+      } else if (target.mission.status === 'locked') {
+        const why = `${describe(target)} is locked until you finish Mission ${missionNumber(currentMission())}, ${currentMission().title}.`;
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-label', `${which} activity: ${why}`);
+        control.title = why;
+        control.addEventListener('click', () => say(why, 'info'));
+      } else {
+        control.setAttribute('aria-label', `${which} activity: ${describe(target)}`);
+        control.title = describe(target);
+        control.addEventListener('click', () => { location.hash = taskHash(target.mission, target.index); });
+      }
+      parts.pager.append(control);
+    }
   }
 
   function renderHints(list) {
@@ -780,14 +850,13 @@
   // ---------------------------------------------------- Linux Lab activities
   // A real shell in the learner's own sandbox (linux_lab.py). Checks read the
   // shell and workspace on the server; nothing typed here is graded as text.
+  // Wide screens: the guide (example, new commands, answers) beside the terminal,
+  // so the instruction, the terminal and the Check button fit on a laptop screen.
   function renderShell(task, stage) {
-    if (task.example) {
-      const example = el('figure', `${B}example`);
-      const code = el('pre');
-      code.append(el('code', '', task.example));
-      example.append(el('figcaption', '', 'Example'), code);
-      stage.append(example);
-    }
+    const layout = el('div', `${B}lab-layout`);
+    const guide = el('div', `${B}lab-guide`);
+    if (task.example) guide.append(exampleBox(task));
+    if (task.commands && task.commands.length) guide.append(glossary(task.commands));
     const work = el('div', `${B}lab-work`);
     const slot = el('div', `${B}terminal-slot`);
     work.append(slot);
@@ -795,8 +864,11 @@
       work.classList.add('has-player');
       work.append(labPlayer());
     }
-    stage.append(work);
+    layout.append(guide, work);
+    stage.append(layout);
     mountTerminal(slot);
+    // The result sits beside the Check button, so a message never pushes it off screen.
+    view.parts.actions.prepend(view.parts.result);
     if (task.fields) {
       questions(task, stage);
     } else {
@@ -807,11 +879,97 @@
       }));
       view.parts.actions.prepend(check);
     }
+    if (!guide.childElementCount) layout.classList.add('is-terminal-only');
+    requestAnimationFrame(sizeTerminal);
+  }
+
+  // On a wide screen, make the terminal as tall as the screen allows while the
+  // instruction, the terminal and the Check row are all visible together. The
+  // guide column scrolls within the terminal's height instead of stretching it.
+  // No inline styles (OCS guide): this picks one of the height steps the
+  // stylesheet defines (.lab-layout[data-height], 144px to 320px in 16px steps).
+  const TERMINAL_MIN = 144, TERMINAL_STEP = 16, TERMINAL_STEPS = 11; // about 8 to 18 rows
+  function sizeTerminal() {
+    if (!shell.body || !shell.panel?.isConnected) return;
+    const layout = view && view.task.kind === 'shell' && $('activity-view').querySelector(`.${B}lab-layout`);
+    if (!layout) return;
+    if (!window.matchMedia('(min-width: 1000px)').matches) {
+      delete layout.dataset.height;
+      fitTerminal();
+      return;
+    }
+    const current = shell.body.getBoundingClientRect().height;
+    const bottom = view.parts.actions.getBoundingClientRect().bottom + window.scrollY + 16;
+    const wanted = current - (bottom - window.innerHeight);
+    const step = Math.min(TERMINAL_STEPS, Math.max(0, Math.floor((wanted - TERMINAL_MIN) / TERMINAL_STEP)));
+    if (layout.dataset.height !== String(step)) layout.dataset.height = String(step);
+    fitTerminal();
+  }
+
+  // An example says where it runs. With a start folder, the caption compares it
+  // with the folder the terminal is really in, and says how to get there.
+  function exampleBox(task) {
+    const example = el('figure', `${B}example`);
+    const caption = el('figcaption');
+    const code = el('pre');
+    code.append(el('code', '', task.example));
+    example.append(caption, code);
+    if (task.example_kind === 'python') {
+      caption.append(el('span', '', 'Python to put in the file (not a terminal command)'));
+      return example;
+    }
+    if (!task.start) {
+      caption.append(el('span', '', 'Example · works from any folder'));
+      return example;
+    }
+    const where = el('span', `${B}example-start`);
+    caption.append(el('span', '', 'Example · starts in '), el('code', '', task.start), where);
+    const update = cwd => {
+      where.replaceChildren();
+      where.className = `${B}example-start`;
+      if (!cwd) return;
+      if (cwd === task.start) {
+        where.classList.add('is-here');
+        where.textContent = ' · ✓ you are there';
+      } else {
+        where.classList.add('is-elsewhere');
+        where.append(document.createTextNode(` · you are in ${cwd}. To go there first: `), el('code', '', `cd ${task.start}`));
+      }
+    };
+    shell.onCwd = update;
+    update(shell.cwd);
+    return example;
+  }
+  function glossary(commands) {
+    const box = el('div', `${B}glossary`);
+    const heading = el('p', `${B}glossary-title`, 'New in this activity');
+    const list = el('dl');
+    for (const [term, meaning] of commands) {
+      const row = el('div');
+      const name = el('dt');
+      name.append(el('code', '', term));
+      row.append(name, el('dd', '', meaning));
+      list.append(row);
+    }
+    box.append(heading, list);
+    return box;
   }
 
   const shell = {panel: null, body: null, status: null, reset: null, term: null, fit: null, session: null,
                  offset: 0, alive: false, reading: null, pending: '', sending: false, starting: null,
-                 escape: false, resizeTimer: 0, resetArmed: 0};
+                 escape: false, resizeTimer: 0, resetArmed: 0, cwd: '', where: null, onCwd: null};
+  // The shell reports its folder before every prompt (OSC 7, linux_lab.BASHRC),
+  // exactly as pwd prints it, so this always matches the prompt.
+  function setCwd(path) {
+    shell.cwd = path;
+    const text = path ? `in ${path}` : '';
+    if (shell.where && shell.where.textContent !== text) { // announced only when the folder changes
+      shell.where.textContent = text;
+      requestAnimationFrame(sizeTerminal); // a long folder can wrap the header
+      shell.where.title = path ? 'The folder your terminal is in, as pwd prints it' : '';
+    }
+    if (shell.onCwd) shell.onCwd(path);
+  }
 
   function terminalPanel() {
     if (shell.panel) return shell.panel;
@@ -819,24 +977,37 @@
     panel.setAttribute('aria-label', 'Linux Lab terminal');
     const head = el('div', `${B}terminal-head`);
     const title = el('span', `${B}terminal-title`, 'Terminal');
+    const where = el('span', `${B}terminal-cwd`);
+    where.setAttribute('aria-live', 'polite');
     const reset = button(`text-button ${B}terminal-reset`, 'Reset workspace', confirmReset);
-    head.append(title, el('span', `${B}tag`, 'Sandboxed · no network'), reset);
+    head.append(title, where, reset);
     const body = el('div', `${B}terminal-body`);
+    const foot = el('div', `${B}terminal-foot`);
     const status = el('p', `${B}terminal-status`);
     status.setAttribute('role', 'status');
-    const keys = el('p', `${B}terminal-keys`, 'The terminal keeps Tab for the shell. Press Esc, then Tab, to move out of it.');
-    panel.append(head, body, status, keys);
-    Object.assign(shell, {panel, body, status, reset, title});
+    const keys = el('p', `${B}terminal-keys`, 'Esc, then Tab, leaves the terminal');
+    const tag = el('span', `${B}tag`, 'Sandboxed · no network · files kept');
+    tag.title = 'Your own isolated shell. Your files, history and folder are kept between visits.';
+    foot.append(tag, status, keys);
+    panel.append(head, body, foot);
+    Object.assign(shell, {panel, body, status, reset, title, where});
+    setCwd(shell.cwd);
     return panel;
   }
-  const setStatus = text => { if (shell.status) shell.status.textContent = text; };
+  const setStatus = text => {
+    if (shell.status) shell.status.textContent = text;
+    requestAnimationFrame(sizeTerminal);
+  };
 
   function mountTerminal(slot) {
     slot.append(terminalPanel());
     // Moving the terminal resets its scrollbar to the top while xterm still thinks
     // it shows the latest lines, so scrollToBottom() alone does nothing and the next
     // scroll event jumps to the top. Scrolling up and back down puts them in step.
-    if (shell.term) requestAnimationFrame(() => { fitTerminal(); shell.term.scrollToTop(); shell.term.scrollToBottom(); });
+    requestAnimationFrame(() => {
+      sizeTerminal();
+      if (shell.term) { shell.term.scrollToTop(); shell.term.scrollToBottom(); }
+    });
     openShell();
   }
   // Leaving the lab: stop reading output. The shell keeps running on the server
@@ -852,7 +1023,6 @@
       try {
         const info = await api('/api/onboarding/lab/status');
         if (!info.available) { unavailable(info.reason); return; }
-        shell.title.textContent = `Terminal · ${info.project}`;
         if (!createTerminal()) return;
         await startShell();
       } catch (error) {
@@ -884,6 +1054,12 @@
     term.loadAddon(fit);
     term.open(shell.body);
     term.onData(sendKeys);
+    // OSC 7 "file://host/path": the shell's folder, sent before each prompt.
+    term.parser.registerOscHandler(7, value => {
+      const path = value.replace(/^file:\/\/[^/]*/, '');
+      if (path.startsWith('/')) setCwd(path);
+      return true;
+    });
     term.onResize(size => {
       if (shell.session && shell.alive) post('/api/onboarding/lab/resize', {session: shell.session, cols: size.cols, rows: size.rows}).catch(() => {});
     });
@@ -912,7 +1088,7 @@
     });
     term.textarea?.addEventListener('blur', () => { shell.escape = false; });
     Object.assign(shell, {term, fit});
-    window.addEventListener('resize', () => { clearTimeout(shell.resizeTimer); shell.resizeTimer = setTimeout(fitTerminal, 150); });
+    window.addEventListener('resize', () => { clearTimeout(shell.resizeTimer); shell.resizeTimer = setTimeout(sizeTerminal, 150); });
     fitTerminal();
     return true;
   }
@@ -935,10 +1111,11 @@
       shell.term.reset();
       shell.session = info.session;
       shell.offset = 0;
+      setCwd(''); // until the new shell's first prompt says where it is
     }
     shell.alive = true;
     shell.reset.hidden = false;
-    setStatus('Your own sandboxed shell. Files, history and your folder are kept between visits.');
+    setStatus(''); // running normally: the footer keeps to one line
     stream();
   }
   function closed() {
@@ -1067,10 +1244,12 @@
     ['grep -n PATTERN FILE', 'Print matching lines with their numbers'],
     ['less FILE', 'Read a long file: Space, b, /word, n, q to quit'],
     ['cat FILE', 'Print a whole file'],
+    ['A | head  ·  A | wc -l', 'Keep the first 10 lines of what A prints, or count them'],
     ['python3 -m json.tool FILE', 'Print a JSON file neatly'],
     ['nano FILE', 'Edit: Ctrl+O Enter saves, Ctrl+X exits, Ctrl+K cuts a line'],
     ['python3 FILE.py', 'Run a Python program'],
     ['pgrep -af PATTERN', 'List running programs that match, with their PIDs'],
+    ['type NAME', 'Tell whether NAME is a program or command bash can run'],
     ['Ctrl+C', 'Stop the program that is running'],
   ];
   function showLab(note) {
@@ -1079,6 +1258,7 @@
     document.title = 'Linux Lab · Jarvis3000 Training';
     const root = $('lab-view');
     if (shell.panel && root.contains(shell.panel)) shell.panel.remove();
+    shell.onCwd = null;
     root.replaceChildren();
     view = null;
     const intro = el('div', `${B}intro`);
@@ -1086,7 +1266,8 @@
     title.id = 'lab-title';
     title.tabIndex = -1;
     intro.append(el('p', 'eyebrow', 'Linux Lab'), title,
-                 el('p', `${B}lead`, 'Your own sandboxed copy of the Jarvis project. Nothing you type here reaches the classroom computer, its camera, its speakers, or Spotify.'));
+                 el('p', `${B}lead`, 'Your own sandboxed copy of the Jarvis project. Nothing you type here reaches the classroom computer, its camera, its speakers, or Spotify.'),
+                 el('p', `${B}lab-progress`, `${labProgressText()}. A mission is complete when all of its labs are done.`));
     const labs = el('div', `${B}labs`);
     const tasks = labMissions().flatMap(mission => mission.tasks.map((task, index) => ({mission, task, index})));
     for (const number of Object.keys(LAB_NAMES).map(Number)) {
@@ -1098,8 +1279,10 @@
       card.setAttribute('aria-labelledby', heading.id);
       const mission = items[0].mission;
       const done = items.filter(item => item.task.completed).length;
-      const state = mission.status === 'locked' ? `Opens after ${data.missions[missionNumber(mission) - 2].title}`
-        : done === items.length ? 'Done' : `${done} of ${items.length} done`;
+      const before = data.missions[missionNumber(mission) - 2];
+      const state = `Part of Mission ${missionNumber(mission)} · ` + (mission.status === 'locked'
+        ? `opens after Mission ${missionNumber(before)}, ${before.title}`
+        : done === items.length ? 'all done' : `${done} of ${items.length} activities done`);
       card.classList.toggle('is-locked', mission.status === 'locked');
       card.classList.toggle('is-done', done === items.length);
       const list = el('ol', `${B}lab-tasks`);

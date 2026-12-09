@@ -223,9 +223,11 @@ def catalog(key):
             value['completed'] = task['id'] in progress['completed']
             value['hints'] = hints_of(task, progress['hints'].get(task['id'], 0))
             if task['kind'] == 'shell':
-                for name in ('goal', 'instruction', 'example'):
+                for name in ('goal', 'instruction', 'example', 'start'):
                     if name in value:
                         value[name] = linux_lab.render(value[name])
+                value['commands'] = [[linux_lab.render(term), linux_lab.render(meaning)]
+                                     for term, meaning in value.get('commands', [])]
             if task['kind'] == 'command':
                 value['step'] = min(progress['steps'].get(task['id'], 0), len(task['steps']))
                 value['player'] = player_of(progress, task['id'])

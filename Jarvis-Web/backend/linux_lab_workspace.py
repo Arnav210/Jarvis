@@ -307,13 +307,17 @@ STARTER = '''\
 """Lab 4 training script: summarize one Jarvis change report (changes.json).
 
 Training copy only. It reads a sample report and changes nothing.
-Run it from this folder:  python3 report_summary.py
+Run it from this folder (python3 report_summary.py), or from anywhere else
+by giving its path (from the project folder: python3 labs/report_summary.py).
 """
 import json
+import os
 import sys
 
 # The report to read: the latest capture's changes.json, unless you name one.
-path = sys.argv[1] if len(sys.argv) > 1 else "../Masks/latest/changes.json"
+# It is found from this file's folder, so it works wherever you run it from.
+here = os.path.dirname(os.path.abspath(__file__))
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "Masks", "latest", "changes.json")
 
 with open(path) as report_file
     report = json.load(report_file)

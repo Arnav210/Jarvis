@@ -1,12 +1,102 @@
 # Onboarding handoff
 
-Status as of 2026-12-08, on branch `feature/jarvis-onboarding`:
+Status as of 2026-12-09, on branch `feature/jarvis-onboarding`:
 
-- Commit `5df41f8` holds the first version: learner sign-in plus form-style missions.
-- The redesign described here is in the working tree and **not committed**.
-- Nothing is pushed or deployed.
+- The redesign and the Linux Lab are committed (latest: `a9eb11e`, "Add the Linux Lab").
+- The **Linux Lab refinements** (fourth pass, below) are in the working tree and
+  **not committed**. Nothing is pushed or deployed.
+- **Paused safely.** No background processes are running: the throwaway test
+  server (port 8765) was stopped, no lab sandboxes or headless Chrome remain,
+  and its temporary state (`/tmp/jarvis-lab-e2e`) was deleted.
 
 The full guide is [ONBOARDING.md](ONBOARDING.md).
+
+## Linux Lab refinements (fourth pass, 2026-12-09) — not committed
+
+### Finished
+
+- **The shown folder matches the shell.** Before each prompt, bash sends its
+  `$PWD` to the page (OSC 7, in `BASHRC` in `linux_lab.py`). The terminal header
+  shows "in /home/learner/…", exactly as `pwd` prints it. Before, the header
+  always said the project folder, even though the shell starts at home.
+  Wrong-folder feedback names the folder the way the prompt does
+  (`…/Masks/latest/raw_masks`, not `…/Masks/runs/<id>/raw_masks`). It does
+  this only when the reported folder is the same device and inode as the real
+  one (`shown_folder()`). Grading still uses the real `/proc` folder.
+- **Examples work from wherever the learner is.** Each example either starts
+  with an absolute `cd` ("works from any folder") or names a `start` folder.
+  For the start folder, the caption compares it live with the terminal's folder
+  ("✓ you are there", or "you are in X. To go there first: cd …").
+  `report_summary.py` now finds `Masks/latest` from its own location, so
+  `python3 labs/report_summary.py` works from the project folder too (before,
+  it failed anywhere except `labs/`).
+- **Each new command is explained on first use.** There's a "New in this
+  activity" list (`commands` in `onboarding_missions.py`). Goals that only
+  listed command syntax now say why the command is useful. `validate_catalog()`
+  fails if an example runs a program that isn't explained in that activity or an
+  earlier one, if a term is explained twice, or if an example needs a folder it
+  doesn't name.
+- **Laptop layout.** Lab activities use the full width:
+  - The example and new commands sit in a column beside the terminal. That
+    column scrolls within the terminal's height.
+  - The answers go in one row under the terminal, and the result appears beside
+    the Check button.
+  - The terminal is 144–320 px tall (about 8–18 rows). `sizeTerminal()` picks a
+    height step (`data-height`, defined in the SCSS; no inline styles) so the
+    Check row ends on screen.
+  - On short screens (≤ 820 px tall), the topbar, terminal header and spacing are
+    tighter. Below 1000 px wide everything stacks and the page scrolls.
+- **Previous / Next and clearer progress.**
+  - Every activity has ← Previous / Next →. In the Linux Lab they go through
+    the labs in order; elsewhere they follow the mission map.
+  - A locked target is disabled, and its label says which mission unlocks it.
+  - Lab activities say "Linux Lab 1 of 6 · Navigate · activity 1 of 3" and
+    "Counts toward Mission 2 of 8, …: 0 of 6 activities done". Their dots show
+    only that lab's activities.
+  - The map adds "Linux Lab: X of 16 lab activities done (Labs 1–2 = Mission 2,
+    Labs 3–6 = Mission 7)". Lab cards say "Part of Mission N".
+- Files: `backend/linux_lab.py`, `linux_lab_workspace.py`, `onboarding.py`,
+  `onboarding_missions.py`, `frontend/onboarding.html` (asset version
+  `20261209-linux-lab-3`, lab progress line), `onboarding.js`,
+  `scss/jarvis-onboarding.scss`, compiled `onboarding.css`, and
+  `tests/test_linux_lab.py` (5 new tests).
+
+### Checks performed (after the last edit unless noted)
+
+| Check | Result |
+| --- | --- |
+| Jarvis-Web tests | 143 OK, real sandboxes included. New tests: the example-command validator, start folders and command lists reach the page, every example run line by line in a real sandbox from an unrelated folder (or its start folder), OSC 7 and link-path feedback (a forged `~/.lab/cwd` is ignored), and the script running from three folders. |
+| Sass compile, `node --check onboarding.js` | OK |
+| Headless Chrome walkthrough at 1366×657 (**before** the last change, which swapped inline heights for `data-height` steps) | A beginner flow through the real UI and terminal: Labs 1–2, then navigate to `app.js` (wrong folder → "Your terminal is in /home/learner/Jarvis/Jarvis-Web. app.js isn’t in this folder."), `less` with "press q" feedback, inspect `changes.json` (miscount → the new_object hint, other field marked right), fix the Python syntax error in nano (Check names "SyntaxError: expected ':' (line 16)"), "Remove the DEBUG line", add the loop, pass on hidden reports. The header matched `pwd` at every step. |
+| Layout sweep, all 16 lab activities (also **before** the `data-height` change) | Instruction to Check on screen without scrolling: 1440×789: 16/16 except "Three ways to ask Jarvis". 1366×657: 15/16. 1536×730: 15/16. 1280×609: 11/16 (the rest 10–30 px short). "Three ways to ask Jarvis" (five questions) needs about 115 px of scrolling at every size, but its instruction and Check always fit on screen together. |
+
+### Remaining
+
+1. **Re-run the browser walkthrough and layout sweep** on the current code. The
+   `data-height` change came after them. Scripts:
+   `C:\Users\shriy\AppData\Local\Temp\claude\s\015271860266\scratchpad\e2e\`
+   (`phase1.mjs`, `unlock.py`, `phase2.mjs`, `layout.mjs`, driving Chrome over
+   CDP against a server on 127.0.0.1:8765). They live in a temp folder that a
+   reboot may clear.
+2. **OCS Sass guide audit: requested, not started.** It needs the *original*
+   OCS Sass guide, which wasn't available in this session. Re-attach it before
+   the audit. Until then, don't claim full OCS compliance. Known items to check:
+   the new `px` sizes (`$jo-terminal-min`, `$jo-terminal-chrome`, the 16 px step,
+   compact chip and padding values), the `.topbar` rule nested under
+   `.jarvis-onboarding` for short screens, the xterm theme colors hard-coded in
+   `onboarding.js` (`#060d15`, `#e3f5fc`, `#6ee6ff`, `#1d4a5c`), and the
+   `$warn` use for "you are in X".
+3. Small follow-ups seen in screenshots:
+   - On a short terminal, `cat changes.json` scrolls its first lines out of view.
+     The learner has to scroll back or use `grep`/`less`.
+   - In multi-field lab answers, a single wrong field's message shows twice
+     (under the field and beside Check). This predates the refinements.
+   - The welcome banner wraps in the narrower terminal.
+4. Update `ONBOARDING.md` (Linux Lab section) for start folders, the command
+   lists, the pager, the progress labels, and the OSC 7 folder display.
+5. Review, then commit when approved. Not committed or pushed, as requested.
+   Leave out the `bin/*` and `src/*` mode-only changes (executable bits already
+   on disk; WSL git shows them, Windows git doesn't).
 
 ## What the redesign changed
 
@@ -125,7 +215,7 @@ Bugs found and fixed in browser runs of the lab:
   new learner; its files are kept.
 - Shell ends, refused requests, and input failures are now logged (logger `jarvis.linux_lab`).
 
-## Checks performed (2026-12-08, after the last edit)
+## Checks performed (2026-12-08, third pass, before the refinements)
 
 | Check | Result |
 | --- | --- |

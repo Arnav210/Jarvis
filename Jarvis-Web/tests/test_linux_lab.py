@@ -229,6 +229,35 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 lab.Config(root=tempfile.gettempdir(), project=bad)
 
+    def test_every_example_command_is_explained_on_first_use(self):
+        import onboarding_missions as catalog
+        self.assertEqual(catalog.example_commands("cd x\ngrep -nE 'a|b' f | wc -l"), ['cd', 'grep', 'wc'])
+        seen = set()
+        for task in LAB_TASKS:
+            terms = [term for term, _ in task.get('commands', [])]
+            self.assertFalse(seen & set(terms), task['id'])  # explained once, where first used
+            seen.update(terms)
+        # The validator rejects an example that uses a command nobody explained,
+        # or one that only works from a folder it doesn't name.
+        for change in ({'example': 'cd {project}\nsort x', 'commands': []},
+                       {'example': 'cat changes.json', 'start': None}):
+            broken = json.loads(json.dumps(MISSIONS))
+            task = next(t for m in broken for t in m['tasks'] if t['id'] == 'linux-practice.report')
+            task.update(change)
+            with patch.object(catalog, 'MISSIONS', broken), self.assertRaises(AssertionError):
+                catalog.validate_catalog()
+
+    def test_new_commands_and_start_folders_reach_the_page(self):
+        temporary_settings(self)
+        client = TestClient(server.app)
+        client.get('/onboarding')
+        tasks = {t['id']: t for m in client.get('/api/onboarding/missions').json()['missions'] for t in m['tasks']}
+        self.assertEqual(tasks['linux-basics.root']['start'], '/home/learner')
+        self.assertEqual(tasks['linux-basics.relative']['start'], '/home/learner/Jarvis/Jarvis-Web/frontend')
+        self.assertEqual(tasks['linux-basics.root']['commands'][0][0], 'pwd')
+        self.assertTrue(tasks['linux-practice.report']['example'].startswith('cd /home/learner/Jarvis/Masks/latest\n'))
+        self.assertEqual(tasks['linux-practice.messages']['example_kind'], 'python')
+
     def test_hidden_reports_differ_and_follow_the_monitor_format(self):
         reports = lab.hidden_reports(random.Random(1))
         counts = [len(r['changes']) for _, r in reports]
@@ -319,6 +348,60 @@ class SandboxTests(unittest.TestCase):
         # The latest capture folder, reached through the Masks/latest link.
         self.run_line(session, 'cd ~/Jarvis/Masks/latest')
         self.assertTrue(lab.check(self.task('linux-practice.open'), KEY, {'masks': 'raw_masks'})[0])
+
+    def test_the_page_is_told_the_folder_pwd_prints(self):
+        session = self.shell()
+        self.run_line(session, 'cd ~/Jarvis/Masks/latest/raw_masks')
+        output = session.read_from(0)[0].decode(errors='replace')
+        self.assertIn('\x1b]7;file://jarvis-lab/home/learner/Jarvis/Masks/latest/raw_masks\x07', output)
+        # Feedback names the folder as the prompt does, not the resolved run folder.
+        message = lab.check(self.task('linux-practice.open'), KEY, {'masks': 'raw_masks'})[1]
+        self.assertIn('Your terminal is in /home/learner/Jarvis/Masks/latest/raw_masks.', message)
+        # A forged ~/.lab/cwd that is not the real folder is never shown.
+        self.run_line(session, 'cd ~/Jarvis/labs')
+        (lab.workspace(KEY) / '.lab' / 'cwd').write_text('/home/learner/Jarvis/Jarvis-Web/frontend\n')
+        message = lab.check(self.task('linux-basics.frontend'), KEY, {})[1]
+        self.assertIn('Your terminal is in /home/learner/Jarvis/labs.', message)
+
+    def test_examples_work_from_wherever_the_learner_is(self):
+        """Each example runs from an unrelated folder (or from its stated start folder)."""
+        session = self.shell()
+        expected_failures = {'python3 report_summary.py',  # the lesson: Python stops on the bug
+                             'type play'}                   # the lesson: there is no play program
+        for task in LAB_TASKS:
+            if not task.get('example') or task.get('example_kind') == 'python':
+                continue
+            with self.subTest(task=task['id']):
+                start = lab.render(task['start']) if task.get('start') else '/tmp'
+                self.run_line(session, f'cd {start}')
+                for line in lab.render(task['example']).splitlines():
+                    if line.startswith('nano '):
+                        self.assertEqual(self.run_line(session, f'test -f {line[5:]} && echo here').strip(), 'here')
+                        continue
+                    # Output goes to a file, so less prints instead of waiting for keys.
+                    status = self.run_line(session, f'{line} >/tmp/out 2>&1; echo "rc=$?"').strip()
+                    detail = self.run_line(session, 'head -c 400 /tmp/out')
+                    if line in expected_failures:
+                        self.assertNotEqual(status, 'rc=0', (line, detail))
+                    else:
+                        self.assertEqual(status, 'rc=0', (line, detail))
+                        self.assertNotIn('No such file', detail, line)
+        # The navigation examples end where their activity asks to be.
+        for task_id in ('linux-basics.root', 'linux-basics.relative'):
+            task = self.task(task_id)
+            self.run_line(session, f'cd {lab.render(task["start"])}')
+            for line in lab.render(task['example']).splitlines():
+                self.run_line(session, line)
+            self.assertNotIn('Your terminal is in', lab.check(task, KEY, {'absolute': '/home/learner/Jarvis/Jarvis-Web/backend'})[1])
+
+    def test_the_lab_script_runs_from_any_folder_once_fixed(self):
+        session = self.shell()
+        script = lab.workspace(KEY) / 'Jarvis' / ws.SCRIPT
+        script.write_text(script.read_text().replace('as report_file\n', 'as report_file:\n'))
+        for folder, command in (('~/Jarvis/labs', 'python3 report_summary.py'), ('~/Jarvis', 'python3 labs/report_summary.py'),
+                                ('~', 'python3 Jarvis/labs/report_summary.py')):
+            self.run_line(session, f'cd {folder}')
+            self.assertEqual(self.run_line(session, command).strip().splitlines()[0], f'{ws.CHANGE_COUNT} events', folder)
 
     def test_answers_need_the_prompt_back_and_real_values(self):
         session = self.shell()

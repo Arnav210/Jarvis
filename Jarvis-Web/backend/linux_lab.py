@@ -75,7 +75,9 @@ BASHRC = r'''# Jarvis Linux Lab shell setup (read-only). Put your own settings i
 export HISTFILE="$HOME/.bash_history" HISTSIZE=5000 HISTFILESIZE=5000 HISTCONTROL=ignoredups
 shopt -s histappend checkwinsize
 mkdir -p "$HOME/.lab"
-__lab_prompt() { history -a; printf '%s\n' "$PWD" > "$HOME/.lab/cwd"; }
+# Before each prompt: save history, remember the folder for the next shell, and
+# tell the web page which folder this is (OSC 7), exactly as pwd would print it.
+__lab_prompt() { history -a; printf '%s\n' "$PWD" > "$HOME/.lab/cwd"; printf '\e]7;file://jarvis-lab%s\a' "$PWD"; }
 PROMPT_COMMAND=__lab_prompt
 PS1='\[\e[1;36m\]\u@jarvis-lab\[\e[0m\]:\[\e[1;33m\]\w\[\e[0m\]\$ '
 alias ls='ls --color=auto' grep='grep --color=auto'
@@ -648,6 +650,28 @@ def foreground_once(session: Session) -> tuple[str, str]:
     return '', ''
 
 
+def shown_folder(session: Session, physical: str) -> str:
+    """The folder as the learner's prompt and pwd show it.
+
+    Grading uses the real folder from /proc, where links are resolved
+    (Masks/latest becomes Masks/runs/<id>). The shell's last reported $PWD
+    keeps the path the learner typed; it is used for messages only when it is
+    the very same folder (same device and inode), otherwise the real path is."""
+    cfg = config()
+    inside = lambda path: path == cfg.home or path.startswith(cfg.home + '/')  # noqa: E731
+    on_server = lambda path: str(session.home) + path[len(cfg.home):]  # noqa: E731
+    raw = safe_read(session.home, '.lab/cwd', 4096)
+    try:
+        logical = raw.decode().strip() if raw else ''
+        if logical and inside(logical) and inside(physical):
+            here, there = os.stat(on_server(physical)), os.stat(on_server(logical))
+            if (here.st_dev, here.st_ino) == (there.st_dev, there.st_ino):
+                return logical
+    except (OSError, UnicodeDecodeError):
+        pass
+    return physical
+
+
 def process_group(pid: int) -> int | None:
     try:
         # Fields after the command name, which is in parentheses and may contain spaces.
@@ -874,7 +898,8 @@ def check(task: dict, key: str, answers: dict | None) -> tuple[bool, str, list[d
             what = {'less': 'less (press q to quit it)', 'nano': 'nano (press Ctrl+X to leave it)'}.get(program, program or 'a program')
             return False, f'Your terminal is still running {what}. Get back to the $ prompt first.', []
         if 'cwd' in rules and cwd != lab_path(rules['cwd']):
-            return False, f'Your terminal is in {cwd}. {task["check"].get("where", "That isn’t the folder this asks for.")} Run pwd to check.', []
+            return False, (f'Your terminal is in {shown_folder(session, cwd)}. '
+                           f'{task["check"].get("where", "That isn’t the folder this asks for.")} Run pwd to check.'), []
     if 'program' in rules:
         script = safe_read(ensure_workspace(key), f'{config().relative}/{ws.SCRIPT}', 65536)
         if script is None:

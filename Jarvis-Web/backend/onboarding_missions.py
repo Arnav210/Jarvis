@@ -20,8 +20,17 @@ Activity kinds
 
 Linux Lab text may use {project} and {home}; they become the configured
 project folder and home folder inside the sandbox.
+
+Linux Lab examples must work from where the learner is. An example either
+starts by going somewhere absolute (cd {project}/...) or names its 'start'
+folder, which the page compares with the terminal's real folder. Every
+program an example runs is explained in 'commands' ([term, meaning]) in that
+activity or an earlier one; validate_catalog enforces both. An example with
+example_kind 'python' is code to type into a file, not into the shell.
 """
 from __future__ import annotations
+
+import shlex
 
 import linux_lab_workspace as lab_workspace
 import onboarding_fixtures as fixtures
@@ -120,8 +129,10 @@ MISSIONS = [
         'tasks': [
             {
                 'id': 'linux-basics.root', 'kind': 'shell', 'lab': 1, 'title': 'Where am I?',
-                'goal': 'pwd prints the folder you are in, ls lists what is inside, and cd moves you to another folder.',
-                'example': 'pwd\nls\ncd Jarvis',
+                'goal': 'A terminal always works inside one folder, its working directory. Commands act on that folder unless you name another.',
+                'example': 'pwd\nls\ncd Jarvis', 'start': '{home}',
+                'commands': [['pwd', 'prints the folder you are in'], ['ls', 'lists what is inside the folder you are in'],
+                             ['cd FOLDER', 'moves you into FOLDER; cd on its own takes you home']],
                 'instruction': 'Go to the Jarvis project folder, {project}.',
                 'check': {'cwd': '', 'where': 'This asks for the Jarvis project folder.'},
                 'hints': ['The terminal starts in your home folder, {home}. Run ls to see Jarvis in it.',
@@ -131,7 +142,7 @@ MISSIONS = [
             {
                 'id': 'linux-basics.frontend', 'kind': 'shell', 'lab': 1, 'title': 'Find the dashboard code',
                 'goal': 'The website code is in Jarvis-Web: the server in backend, the page and its JavaScript in frontend.',
-                'example': 'cd Jarvis-Web\nls',
+                'example': 'cd Jarvis-Web\nls', 'start': '{project}',
                 'instruction': 'Go to the folder that contains the dashboard JavaScript, app.js.',
                 'check': {'cwd': 'Jarvis-Web/frontend', 'where': 'app.js isn’t in this folder.'},
                 'hints': ['Run ls in each folder to decide where to go next.',
@@ -141,7 +152,8 @@ MISSIONS = [
             {
                 'id': 'linux-basics.relative', 'kind': 'shell', 'lab': 1, 'title': 'Relative and absolute',
                 'goal': 'An absolute path starts with / and works from anywhere. A relative path starts where you are, and .. means the folder above.',
-                'example': 'cd ../backend\npwd',
+                'example': 'cd ../backend\npwd', 'start': '{project}/Jarvis-Web/frontend',
+                'commands': [['..', 'means the folder above the one you are in']],
                 'instruction': 'From frontend, go to the backend folder beside it using a relative path. Then type its absolute path.',
                 'check': {'cwd': 'Jarvis-Web/backend', 'where': 'This asks for the backend folder in Jarvis-Web.',
                           'values': {'absolute': 'backend_path'}},
@@ -151,8 +163,10 @@ MISSIONS = [
             },
             {
                 'id': 'linux-basics.find', 'kind': 'shell', 'lab': 2, 'title': 'Find a file',
-                'goal': 'find searches folders for files. -name matches the file name, -type f means files only, and -not -path skips matches such as old backups.',
+                'goal': 'Jarvis has hundreds of files. Instead of opening folders one by one, let the computer search them.',
                 'example': "cd {project}\nfind . -type f -name object_monitor.py -not -path '*/backups/*'",
+                'commands': [['find . -name NAME', 'searches this folder (.) and every folder inside it for files called NAME'],
+                             ['-type f', 'files only, not folders'], ["-not -path '*/backups/*'", 'skips anything inside a backups folder']],
                 'instruction': 'Find the object monitor script Jarvis runs today, and type its path.',
                 'check': {'values': {'path': 'monitor_path'}},
                 'fields': [{'id': 'path', 'label': 'Path of object_monitor.py', 'input': 'text', 'placeholder': './…'}],
@@ -165,9 +179,12 @@ MISSIONS = [
             },
             {
                 'id': 'linux-basics.grep', 'kind': 'shell', 'lab': 2, 'title': 'Search inside files',
-                'goal': 'grep prints the lines that match a pattern. -n adds line numbers, and -E lets | mean “or”.',
-                'example': "grep -nE 'changes.json|previous_capture|RUN_EVENTS' src/jarvis/vision/object_monitor.py\n"
+                'goal': 'To learn where the code uses something, search the text inside the files.',
+                'example': "cd {project}\n"
+                           "grep -nE 'changes.json|previous_capture|RUN_EVENTS' src/jarvis/vision/object_monitor.py\n"
                            "grep -nE 'changes.json|change_log|object-monitor' Jarvis-Web/backend/server.py",
+                'commands': [['grep PATTERN FILE', 'prints the lines of FILE that contain PATTERN'], ['-n', 'adds each line’s number'],
+                             ["-E 'a|b'", 'lets | mean “or”: lines with a or b']],
                 'instruction': 'Find where the website backend reads a capture’s change report, changes.json. Type one line number.',
                 'check': {'values': {'line': 'report_reads'}},
                 'fields': [{'id': 'line', 'label': 'Line number in server.py', 'input': 'number'}],
@@ -177,8 +194,9 @@ MISSIONS = [
             },
             {
                 'id': 'linux-basics.less', 'kind': 'shell', 'lab': 2, 'title': 'Read a long file',
-                'goal': 'less shows a file one screen at a time. Space goes down, b goes back, /word searches, n finds the next match, and q quits.',
-                'example': 'less Jarvis-Web/frontend/app.js',
+                'goal': 'app.js is far too long for one screen. Read it a page at a time and search inside it.',
+                'example': 'cd {project}\nless Jarvis-Web/frontend/app.js',
+                'commands': [['less FILE', 'shows FILE one screen at a time: Space goes down, b goes back, /word searches, n finds the next match, q quits']],
                 'instruction': 'Open app.js in less and search for /api/latest. Which function asks the server for the daily captures? Quit less, then answer.',
                 'check': {'idle': True, 'values': {'function': 'latest_function'}},
                 'fields': [{'id': 'function', 'label': 'Function name', 'input': 'text'}],
@@ -349,6 +367,8 @@ MISSIONS = [
                 'id': 'linux-practice.open', 'kind': 'shell', 'lab': 3, 'title': 'Open a capture folder',
                 'goal': 'Every analyzed photo gets a folder in Masks/runs, named for when it was taken. Masks/latest points to the newest. This day is a labeled training sample.',
                 'example': 'cd {project}/Masks/latest\nls\nls raw_masks | head',
+                'commands': [['ls FOLDER', 'lists another folder without going into it'],
+                             ['A | head', '| passes what A prints to the next command; head keeps only the first 10 lines']],
                 'instruction': 'Go into the newest capture folder and list it. Which folder holds one black-and-white mask per detection?',
                 'check': {'cwd': 'Masks/runs/' + LAB_LATEST, 'where': 'This asks for the newest capture folder, Masks/latest.'},
                 'fields': [{'id': 'masks', 'label': 'One mask per detection', 'options': [
@@ -363,8 +383,9 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.report', 'kind': 'shell', 'lab': 3, 'title': 'Read the change report',
-                'goal': 'changes.json is what the object monitor recorded for one capture. cat prints a whole file.',
-                'example': 'cat changes.json',
+                'goal': 'changes.json is what the object monitor recorded for one capture: a list of changes it saw.',
+                'example': 'cd {project}/Masks/latest\ncat changes.json',
+                'commands': [['cat FILE', 'prints a whole file at once']],
                 'instruction': 'Which object returned to its place, and how many new-object events are there?',
                 'check': {'values': {'returned': 'returned', 'new': 'new_count'}},
                 'fields': [{'id': 'returned', 'label': 'Returned object', 'input': 'text'},
@@ -376,8 +397,10 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.previous', 'kind': 'shell', 'lab': 3, 'title': 'Which photo came before?',
-                'goal': 'python3 -m json.tool prints a JSON file neatly. previous_capture names the run the monitor compared this one with.',
-                'example': 'python3 -m json.tool manifest.json | head -20\ngrep previous_capture changes.json',
+                'goal': 'Each report says which earlier capture it was compared with: its previous_capture.',
+                'example': 'cd {project}/Masks/latest\npython3 -m json.tool manifest.json | head -20\ngrep previous_capture changes.json',
+                'commands': [['python3 -m json.tool FILE', 'prints a JSON file neatly, one value per line'],
+                             ['head -20', 'keeps the first 20 lines instead of 10']],
                 'instruction': 'Which capture did Jarvis compare this one with? Why isn’t it the 10:10 folder?',
                 'check': {'values': {'previous': 'previous'}},
                 'fields': [{'id': 'previous', 'label': 'previous_capture', 'input': 'text'},
@@ -394,8 +417,10 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.fix', 'kind': 'shell', 'lab': 4, 'title': 'Fix a Python script',
-                'goal': 'nano edits files in the terminal. Ctrl+O then Enter saves, Ctrl+X exits, and Ctrl+K cuts the current line.',
+                'goal': 'When Python finds a mistake it stops and names the line. Read the error, fix that line, and run the program again.',
                 'example': 'cd {project}/labs\npython3 report_summary.py\nnano report_summary.py',
+                'commands': [['python3 FILE.py', 'runs the Python program in FILE.py'],
+                             ['nano FILE', 'edits FILE in the terminal: Ctrl+O then Enter saves, Ctrl+X exits']],
                 'instruction': 'Run report_summary.py. Python stops with an error: fix it in nano, save, and run it again until it prints the number of events.',
                 'check': {'program': 'fix'},
                 'hints': ['Read the last line of the error and the line number it names.',
@@ -404,8 +429,10 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.messages', 'kind': 'shell', 'lab': 4, 'title': 'Print every message',
-                'goal': 'A for loop runs its indented lines once for each item in a list.',
-                'example': 'for change in changes:\n    print(change["message"])',
+                'goal': 'The script prints how many events there are. Now make it print what each one says.',
+                'example': 'for change in changes:\n    print(change["message"])', 'example_kind': 'python',
+                'commands': [['for item in LIST:', 'Python: runs the indented lines below it once for each item'],
+                             ['Ctrl+K', 'in nano, cuts the line the cursor is on']],
                 'instruction': 'Make the script print the count, then each event’s message, and nothing else. It is checked with other reports too.',
                 'check': {'program': 'messages'},
                 'hints': ['Remove the DEBUG line: put the cursor on it and press Ctrl+K.',
@@ -415,7 +442,7 @@ MISSIONS = [
             {
                 'id': 'linux-practice.pipeline', 'kind': 'shell', 'lab': 5, 'title': 'From photo to report',
                 'goal': 'bin/run_sam.sh waits for new photos in Footage. For each one it runs SAM3. Only if SAM3 succeeds does it run the object monitor, which saves changes.json. The website then reads that file.',
-                'example': "grep -nE 'SCRIPT|failed|skipped' bin/run_sam.sh",
+                'example': "cd {project}\ngrep -nE 'SCRIPT|failed|skipped' bin/run_sam.sh",
                 'instruction': 'What happens to a new photo when SAM3 fails?',
                 'fields': [{'id': 'fails', 'label': 'When SAM3 fails…', 'options': [
                     {'id': 'skipped', 'label': 'The object monitor is skipped, so there is no change report'},
@@ -428,8 +455,9 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.processes', 'kind': 'shell', 'lab': 5, 'title': 'Is the watcher running?',
-                'goal': 'pgrep -af lists running programs whose command matches a pattern, each with its process ID (PID).',
+                'goal': 'A running program is a process, and each process has a number: its process ID, or PID.',
                 'example': "pgrep -af 'run_sam.sh|sam3_process.py|object_monitor.py'",
+                'commands': [['pgrep -af PATTERN', 'lists running programs whose command matches PATTERN, each with its PID']],
                 'instruction': 'Find the PID of the training watcher. No other line shows up: what does that mean?',
                 'check': {'values': {'pid': 'watcher_pid'}},
                 'fields': [{'id': 'pid', 'label': 'PID of run_sam.sh', 'input': 'number'},
@@ -446,20 +474,23 @@ MISSIONS = [
             },
             {
                 'id': 'linux-practice.empty', 'kind': 'shell', 'lab': 5, 'title': 'Count the reports',
-                'goal': 'find … -name changes.json -print lists every saved report. A missing report or an empty result can be normal: find out why before calling it a failure.',
-                'example': 'cd {project}\nfind Masks/runs -name changes.json -print',
+                'goal': 'Every finished capture has a report. A missing report or an empty result can be normal: find out why before calling it a failure.',
+                'example': 'cd {project}\nfind Masks/runs -name changes.json -print\nfind Masks/runs -name changes.json -print | wc -l',
+                'commands': [['-print', 'makes find print each match (it does this by default too)'],
+                             ['A | wc -l', 'counts the lines A prints']],
                 'instruction': 'How many reports are there, and which run folder has none?',
                 'check': {'values': {'count': 'report_count', 'missing': 'unreported'}},
                 'fields': [{'id': 'count', 'label': 'Reports', 'input': 'number'},
                            {'id': 'missing', 'label': 'Run folder without changes.json', 'input': 'text'}],
                 'feedback': {'count': {'wrong': 'Count the lines find prints.'},
                              'missing': {'wrong': 'Compare ls Masks/runs with the folders find printed.'}},
-                'hints': ['ls Masks/runs lists every run folder.', 'Add | wc -l to count the lines a command prints.'],
+                'hints': ['ls Masks/runs lists every run folder.', 'The second example line counts what the first prints.'],
             },
             {
                 'id': 'linux-practice.kinds', 'kind': 'shell', 'lab': 6, 'title': 'Three ways to ask Jarvis',
                 'goal': 'Bash runs programs you type in a terminal. A Jarvis command is a sentence you say after “Hey Jarvis”. A website control is a button or switch on the dashboard.',
-                'example': 'grep -n router bin/jarvis-listen\ngrep -n JARVIS_HOME bin/jarvis-status\ntype play',
+                'example': 'cd {project}\ngrep -n router bin/jarvis-listen\ngrep -n JARVIS_HOME bin/jarvis-status\ntype play',
+                'commands': [['type NAME', 'tells you whether bash has a program or command called NAME']],
                 'instruction': 'Sort each one. Then name the variable the bin/jarvis-* launchers read to find the project.',
                 'check': {'values': {'variable': 'project_variable'}},
                 'fields': [
@@ -482,7 +513,8 @@ MISSIONS = [
             {
                 'id': 'linux-practice.music', 'kind': 'shell', 'lab': 6, 'title': 'Music from the terminal',
                 'goal': 'To play music, Jarvis’s router runs src/jarvis/music/jarvis_spotify.py. In this lab that file is a training adapter: the same commands, no sound.',
-                'example': 'python3 src/jarvis/music/jarvis_spotify.py play Orbit Lines\npython3 src/jarvis/music/jarvis_spotify.py now-playing',
+                'example': 'cd {project}\npython3 src/jarvis/music/jarvis_spotify.py play Orbit Lines\npython3 src/jarvis/music/jarvis_spotify.py now-playing',
+                'commands': [['python3 FILE.py WORDS', 'runs FILE.py and hands it WORDS, here a command and a song title']],
                 'instruction': 'From the project folder, play “Orbit Lines”, check what is playing, then pause it.',
                 'check': {'music': 'Orbit Lines'},
                 'hints': ['python3 src/jarvis/music/jarvis_spotify.py --help lists its commands.',
@@ -536,7 +568,7 @@ MISSIONS = [
 ]
 
 PUBLIC_TASK_KEYS = ('id', 'kind', 'title', 'goal', 'instruction', 'fields', 'set', 'tools',
-                    'song', 'step_labels', 'before', 'after', 'example', 'lab')
+                    'song', 'step_labels', 'before', 'after', 'example', 'example_kind', 'start', 'commands', 'lab')
 PRIVATE_KEYS = ('answers', 'feedback', 'steps', 'expect', 'accept', 'hints', 'check')
 
 TASKS = {task['id']: (mission, task) for mission in MISSIONS for task in mission['tasks']}
@@ -561,11 +593,31 @@ def pick_targets(task):
             | {'capture-' + c for c in preview['captures']})
 
 
+def example_commands(example):
+    """The program names a shell example runs: the first word of each line and after each pipe."""
+    names = []
+    for line in example.splitlines():
+        lexer = shlex.shlex(line, posix=True, punctuation_chars='|')  # a quoted | is grep's "or", not a pipe
+        lexer.whitespace_split = True
+        starts = True
+        for word in lexer:
+            if starts:
+                names.append(word)
+            starts = word == '|'
+    return names
+
+
+def example_runs_anywhere(task):
+    """True if the example works from any folder: it starts with an absolute cd, or needs no folder."""
+    first = task['example'].splitlines()[0]
+    return first.startswith(('cd {project}', 'cd {home}')) or set(example_commands(task['example'])) <= {'pgrep'}
+
+
 def validate_catalog():
     """Fail fast on authoring mistakes. Called at import and by tests."""
     from linux_lab import VALUE_NAMES
     from onboarding_fixtures import CAPTURES, SETS, detection_by_label
-    seen = set()
+    seen, explained, introduced = set(), set(), set()
     for mission in MISSIONS:
         assert mission['id'] not in seen and mission['summary'] and mission['tasks'], mission['id']
         seen.add(mission['id'])
@@ -583,6 +635,15 @@ def validate_catalog():
             if task['kind'] == 'shell':
                 assert set(task.get('check', {})) <= {'cwd', 'where', 'idle', 'values', 'program', 'music'}, task['id']
                 assert task.get('check', {}).get('program') in {None, 'fix', 'messages'}, task['id']
+                for term, meaning in task.get('commands', []):
+                    assert term and meaning and term not in explained, (task['id'], term)
+                    explained.add(term)
+                    introduced.update(example_commands(term))  # 'A | head' introduces head
+                if task.get('example') and task.get('example_kind') != 'python':
+                    for name in example_commands(task['example']):
+                        assert name in introduced, f'{task["id"]}: explain {name} at or before its first use'
+                    assert example_runs_anywhere(task) or task.get('start'), \
+                        f'{task["id"]}: the example needs a start folder or a first line that goes to one'
             if task['kind'] == 'pick':
                 assert set(task['accept']) <= pick_targets(task), task['id']
             if task['kind'] == 'command':

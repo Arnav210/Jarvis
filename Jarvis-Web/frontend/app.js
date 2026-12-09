@@ -203,7 +203,9 @@ async function measureGap() {
   const ticket=++gapTicket;gapPending=true;gapError='';gapResult=null;renderGapTool();
   try{
     const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(60000)});
-    const data=await response.json();
+    let data;
+    try{data=await response.json();}
+    catch{throw Error(`Depth service returned a non-JSON response (HTTP ${response.status}).`);}
     if(!response.ok)throw Error(data.detail||'The surface gap could not be measured.');
     if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
     gapResult=data;

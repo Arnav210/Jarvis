@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import zipfile
+from unittest.mock import patch
 
 import numpy as np
 from fastapi import HTTPException
@@ -61,6 +63,12 @@ class DepthGapEndpointTests(unittest.TestCase):
         (self.run / 'depth_gap.npz').unlink()
         with self.assertRaises(HTTPException) as error:
             server.measure_depth_gap('synthetic', server.DepthGapRequest(detection_ids=[0, 1]))
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_corrupt_depth_artifact_is_reported(self):
+        with patch('numpy.load', side_effect=zipfile.BadZipFile('corrupt archive')):
+            with self.assertRaises(HTTPException) as error:
+                server.measure_depth_gap('synthetic', server.DepthGapRequest(detection_ids=[0, 1]))
         self.assertEqual(error.exception.status_code, 409)
 
 

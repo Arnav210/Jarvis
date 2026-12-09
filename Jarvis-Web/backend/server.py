@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 from urllib.request import urlopen
 import time as clock_time
 from pathlib import Path
@@ -827,7 +828,8 @@ def measure_depth_gap(run_id: str, request: DepthGapRequest):
         result = surface_gap(depth, masks[0], masks[1], intrinsics)
     except HTTPException:
         raise
-    except (ImportError, KeyError, OSError, TypeError, ValueError) as error:
+    except (ImportError, KeyError, OSError, TypeError, ValueError,
+            EOFError, zipfile.BadZipFile) as error:
         raise HTTPException(409, 'Metric depth data is unavailable or invalid') from error
 
     return {

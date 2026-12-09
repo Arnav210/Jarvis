@@ -615,9 +615,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&liveContro
 window.addEventListener('pagehide',()=>stopLiveView());
 
 
-// The server gates every dashboard API; return to sign-in or training if the
-// session ends or onboarding is no longer complete, instead of showing blanks.
-async function checkSession(){try{const response=await fetch('/api/auth/session',{cache:'no-store'});if(!response.ok)return;const session=await response.json();if(!session.authenticated)location.assign('/login');else if(!session.unlocked)location.assign('/onboarding');}catch{}}
-setInterval(checkSession,60000);
+// The server gates every dashboard API on finished training. If this browser's
+// training record is reset or lost, return to training instead of showing blanks.
+async function checkTraining(){try{const response=await fetch('/api/onboarding/status',{cache:'no-store'});if(response.status===403){location.assign('/onboarding');return;}if(!response.ok)return;const status=await response.json();if(!status.unlocked)location.assign('/onboarding');}catch{}}
+setInterval(checkTraining,60000);
 
 renderDisplay();renderGallery();renderOccupancy();poll();setInterval(updateFreshness,30000);

@@ -91,58 +91,63 @@ TRIGGER_WORDS = ('next', 'skip', 'previous', 'last', 'go back', 'music', 'spotif
 
 
 def simulated_reply(result: Interpretation, song: dict | None = None) -> str:
-    """Wording mirrors jarvis_spotify.py; prefixed so it never reads as real."""
+    """Wording mirrors jarvis_spotify.py. Responses carry simulated=True and the
+    page labels them; nothing is sent to Spotify or a speaker."""
     if result.intent == 'spotify_play' and song:
-        return f"[TRAINING SIMULATION] Playing {song['title']} by {song['artist']}. No audio was played."
+        return f"Playing {song['title']} by {song['artist']}."
     if result.intent == 'spotify_pause':
-        return '[TRAINING SIMULATION] Music paused. No device was contacted.'
+        return 'Music paused.'
     return ''
+
+
+def outcome(passed: bool, message: str, reply: str = '') -> dict:
+    return {'passed': passed, 'message': message, 'reply': reply, 'simulated': True}
 
 
 def check_step(transcript: str, step: dict, playing: bool) -> dict:
     """Compare one typed command with the expected step.
 
-    Returns {'passed': bool, 'message': str, 'reply': str}. Messages describe
-    what the real router would do without revealing the expected command.
+    Returns {'passed', 'message', 'reply', 'simulated'}. Messages say what the
+    real router would do without revealing the expected command.
     """
     if len(transcript) > MAX_COMMAND_LENGTH:
-        return {'passed': False, 'message': 'That command is too long. Jarvis listens for one short command at a time.', 'reply': ''}
+        return outcome(False, 'That’s too long. Jarvis listens for one short command at a time.')
     result = interpret(transcript)
     expected = step['intent']
     if result.intent == 'empty':
-        return {'passed': False, 'message': 'Type a command first. In the room you would say “Hey Jarvis”, wait for it to listen, then say this command.', 'reply': ''}
+        return outcome(False, 'Type a command first.')
     if expected == 'spotify_play':
         song = step['song']
         if result.intent == 'spotify_play':
             if result.query in song_queries(song):
-                return {'passed': True, 'message': 'Completed. Jarvis would search Spotify for that song and play the first match.',
-                        'reply': simulated_reply(result, song)}
+                return outcome(True, 'Jarvis would search Spotify for that song and play the first match.',
+                               simulated_reply(result, song))
             extra = ''
             if any(result.query.startswith(q + ' ') for q in song_queries(song)):
                 extra = ' Words after the song name become part of the search.'
-            return {'passed': False, 'reply': f'[TRAINING SIMULATION] Searching Spotify for “{result.query}”.',
-                    'message': f'Try again. Jarvis would search Spotify for “{result.query}”, which is not the requested song.{extra}'}
+            return outcome(False, f'Jarvis would search Spotify for “{result.query}”, which isn’t the requested song.{extra}',
+                           f'Searching Spotify for “{result.query}”…')
         if result.intent == 'spotify_pause':
-            return {'passed': False, 'reply': '', 'message': 'Try again. That would pause music, but this step asks you to request a song.'}
+            return outcome(False, 'That stops music. This step asks you to request a song.')
         if result.intent in {'spotify_next', 'spotify_previous'}:
             word = next((w for w in TRIGGER_WORDS if re.search(rf'\b{w}\b', normalize(transcript))), '')
-            hint = f' Jarvis checks skip commands before play, and your command contains “{word}”.' if word else ''
-            return {'passed': False, 'reply': '', 'message': f'Try again. Jarvis would treat this as a skip command: it {result.route}.{hint}'}
+            because = f' because it contains “{word}”' if word else ''
+            return outcome(False, f'Jarvis would treat this as a skip command{because}. Skip commands are checked before play.')
         if result.intent == 'spotify_resume':
-            return {'passed': False, 'reply': '', 'message': 'Try again. That resumes music that was paused; it does not choose a song.'}
+            return outcome(False, 'That resumes music that was paused; it doesn’t choose a song.')
     if expected == 'spotify_pause':
         if result.intent == 'spotify_pause':
             if not playing:
-                return {'passed': False, 'reply': '', 'message': 'That is a stop command, but nothing is playing in this simulation yet. Request the song first.'}
-            return {'passed': True, 'message': 'Completed. That command pauses Spotify playback.', 'reply': simulated_reply(result)}
+                return outcome(False, 'That stops music, but nothing is playing yet. Request the song first.')
+            return outcome(True, 'That pauses Spotify.', simulated_reply(result))
         if result.intent == 'spotify_play':
-            return {'passed': False, 'reply': '', 'message': 'Try again. That requests another song; this step asks you to stop playback.'}
+            return outcome(False, 'That requests another song. This step asks you to stop the music.')
     if result.intent == 'jarvis_pause':
-        return {'passed': False, 'reply': '', 'message': 'Try again. That command pauses Jarvis itself, so it would ignore commands until you say “resume Jarvis”. The music would keep playing.'}
+        return outcome(False, 'That pauses Jarvis itself, so it ignores commands until “resume Jarvis”. The music keeps playing.')
     if result.intent == 'cancel':
-        return {'passed': False, 'reply': '', 'message': 'Try again. Jarvis would treat this as “cancel”: it stops its own response, not the music. Name what to stop.'}
+        return outcome(False, 'Jarvis would cancel its own reply; the music keeps playing. Name what to stop.')
     if result.intent == 'end_session':
-        return {'passed': False, 'reply': '', 'message': 'Try again. Jarvis would end the conversation; the music would keep playing.'}
+        return outcome(False, 'That would end the conversation; the music keeps playing.')
     if result.intent == 'ai':
-        return {'passed': False, 'reply': '', 'message': 'Try again. Jarvis has no music route for that wording, so it would send it to the local AI instead of Spotify.'}
-    return {'passed': False, 'reply': '', 'message': f'Try again. Jarvis would route that elsewhere: it {result.route}.'}
+        return outcome(False, 'Jarvis has no music command for that, so it would send it to the local AI.')
+    return outcome(False, f'Jarvis would route that elsewhere: it {result.route}.')

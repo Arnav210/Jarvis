@@ -172,23 +172,23 @@ __pycache__/
 # Synthetic live-view tests only; camera frames are not stored.
 !/Jarvis-Web/tests/test_live_view.py
 
-# Learner sign-in and onboarding: source, drawn training fixtures, and tests.
-# Learner accounts and progress live outside the checkout (XDG state).
+# Training journey: source, drawn sample captures, and tests.
+# Per-browser training records live outside the checkout (XDG state).
 !/Jarvis-Web/backend/onboarding.py
 !/Jarvis-Web/backend/onboarding_admin.py
 !/Jarvis-Web/backend/onboarding_commands.py
 !/Jarvis-Web/backend/onboarding_fixtures.py
 !/Jarvis-Web/backend/onboarding_missions.py
 !/Jarvis-Web/backend/onboarding_store.py
-!/Jarvis-Web/frontend/login.html
-!/Jarvis-Web/frontend/login.js
 !/Jarvis-Web/frontend/onboarding.html
 !/Jarvis-Web/frontend/onboarding.js
 !/Jarvis-Web/frontend/onboarding.css
 !/Jarvis-Web/frontend/scss/
 !/Jarvis-Web/frontend/scss/onboarding.scss
 !/Jarvis-Web/frontend/scss/_theme-adapter.scss
-!/Jarvis-Web/frontend/scss/_jarvis-onboarding.scss
+!/Jarvis-Web/frontend/scss/jarvis-onboarding.scss
+!/Jarvis-Web/frontend/scss/materials/
+!/Jarvis-Web/frontend/scss/materials/_main.scss
 !/Jarvis-Web/tests/onboarding_support.py
 !/Jarvis-Web/tests/test_onboarding.py
 !/Jarvis-Web/tests/test_onboarding_commands.py

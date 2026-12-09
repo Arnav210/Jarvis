@@ -1,5 +1,7 @@
-// Standalone Jarvis-Web entry point. Compile with the command in
-// docs/ONBOARDING.md (output: ../onboarding.css). The OCS site imports
-// "materials/main.scss" and its shared variables instead of the adapter.
-@import "theme-adapter";
+// Jarvis-Web build entry for the training journey. Compile with Dart Sass:
+//   sass --no-source-map --silence-deprecation=import,global-builtin --style=expanded \
+//     Jarvis-Web/frontend/scss/onboarding.scss Jarvis-Web/frontend/onboarding.css
+// @import and global mix() stay on purpose: the OCS site builds with Ruby Sass,
+// which has no module system. FastAPI serves the compiled CSS; it does not
+// compile Sass. See docs/ONBOARDING.md.
 @import "jarvis-onboarding";

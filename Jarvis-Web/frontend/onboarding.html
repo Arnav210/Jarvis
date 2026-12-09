@@ -2,45 +2,42 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#11151c"><title>Jarvis3000 · Training</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261207-onboarding">
-  <link rel="stylesheet" href="/static/onboarding.css?v=20261207-onboarding">
+  <meta name="theme-color" content="#060d15"><title>Jarvis3000 · Training</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261208-real-ui">
+  <link rel="stylesheet" href="/static/onboarding.css?v=20261208-real-ui">
 </head>
 <body>
-  <a class="skip-link" href="#lesson">Skip to the lesson</a>
-  <header class="topbar">
-    <a class="brand" href="/onboarding" aria-label="Jarvis training home"><span class="brand-mark" aria-hidden="true">J<span>3K</span></span><span>JARVIS3000<small>TRAINING</small></span></a>
-    <form class="topbar-session" method="post" action="/logout">
-      <span id="learner-name" class="topbar-session__name"></span>
-      <button class="button quiet" type="submit">Log out</button>
-    </form>
-  </header>
-  <main id="main" class="jarvis-onboarding">
-    <div class="jarvis-onboarding__header">
-      <div>
-        <p class="eyebrow">Jarvis training</p>
-        <h1>Learn Jarvis, then unlock it</h1>
-      </div>
-      <div class="jarvis-onboarding__progress">
-        <p id="progress-text" role="status">Loading your progress…</p>
-        <progress id="progress-meter" max="6" value="0" aria-labelledby="progress-text"></progress>
-      </div>
-    </div>
-    <div class="jarvis-onboarding__layout">
-      <nav class="jarvis-onboarding__nav" aria-labelledby="missions-title">
-        <h2 id="missions-title">Missions</h2>
-        <ol id="mission-list" class="jarvis-onboarding__missions"></ol>
-        <div id="unlock-panel" class="jarvis-onboarding__unlock">
-          <p id="unlock-text">Complete every mission to unlock Jarvis.</p>
-          <a id="enter-jarvis" class="button" href="/" hidden>Enter Jarvis</a>
+  <div class="jarvis-onboarding">
+    <a class="skip-link" href="#journey">Skip to training</a>
+    <header class="topbar">
+      <a class="brand" href="#map" aria-label="Jarvis training: mission map"><span class="brand-mark" aria-hidden="true">J<span>3K</span></span><span>JARVIS3000<small>TRAINING</small></span></a>
+      <a id="open-jarvis" class="button quiet jarvis-onboarding__topbar-link" href="/" hidden>Open Jarvis</a>
+    </header>
+    <main id="journey" class="jarvis-onboarding__main" tabindex="-1">
+      <p id="loading" class="jarvis-onboarding__loading" role="status">Loading your training…</p>
+
+      <section id="map-view" class="jarvis-onboarding__map-view" aria-labelledby="map-title" hidden>
+        <div class="jarvis-onboarding__intro">
+          <p class="eyebrow">Jarvis training</p>
+          <h1 id="map-title">Learn Jarvis by using it</h1>
+          <p class="jarvis-onboarding__lead">Six short missions with sample data. Finish them to open Jarvis.</p>
         </div>
-        <button id="dev-reset" class="text-button" type="button" hidden>Reset my training progress (development)</button>
-      </nav>
-      <section id="lesson" class="jarvis-onboarding__lesson" tabindex="-1" aria-labelledby="lesson-title">
-        <p class="jarvis-onboarding__muted">Loading missions…</p>
+        <div class="jarvis-onboarding__progress">
+          <p id="progress-text">0 of 6 missions</p>
+          <progress id="progress-meter" max="6" value="0" aria-labelledby="progress-text"></progress>
+        </div>
+        <ol id="map" class="jarvis-onboarding__map" aria-label="Missions"></ol>
+        <p id="map-note" class="jarvis-onboarding__map-note" role="status"></p>
+        <section id="next-up" class="jarvis-onboarding__next" aria-labelledby="next-title"></section>
+        <footer class="jarvis-onboarding__footnote">
+          <p id="record-note"></p>
+          <button id="dev-reset" class="text-button" type="button" hidden>Reset training (development)</button>
+        </footer>
       </section>
-    </div>
-  </main>
-  <script src="/static/onboarding.js?v=20261207-onboarding"></script>
+
+      <section id="activity-view" class="jarvis-onboarding__activity-view" hidden></section>
+    </main>
+  </div>
+  <script src="/static/onboarding.js?v=20261208-real-ui"></script>
 </body>
 </html>

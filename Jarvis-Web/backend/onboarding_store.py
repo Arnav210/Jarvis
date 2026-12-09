@@ -1,31 +1,34 @@
-"""Learner accounts, sessions, and onboarding progress.
+"""Per-browser training records for Jarvis onboarding.
+
+The admin-managed NetBird PIN in front of the website is shared, so it cannot
+tell learners apart, and no verified OCS identity reaches this server. Each
+browser therefore gets an anonymous random token in an HttpOnly cookie, and its
+progress is stored here, on the server, under the SHA-256 digest of that token.
+The file never contains a usable token, and the browser never holds progress.
+
+Limits, documented in docs/ONBOARDING.md: progress belongs to one browser
+profile, clearing cookies or switching device starts training again, and the
+records cannot name a student.
 
 Follows the repository's state convention: a private JSON file under
-$XDG_STATE_HOME/jarvis (see jarvis_assistant.update_state), replaced atomically.
-Passwords are stored as scrypt hashes and sessions only as SHA-256 digests of
-their random tokens, so the file never contains a usable credential.
-
-The server process is the only writer apart from onboarding_admin.py; a lock
-serializes writes within the process and the file's mtime is checked so an
-administrator's reset is seen without a restart. Run one server worker.
+$XDG_STATE_HOME/jarvis, replaced atomically. The server process is the only
+writer apart from onboarding_admin.py; a lock serializes writes and the file's
+mtime is checked so an administrator's reset is seen without a restart. Run one
+server worker.
 """
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
-import hmac
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import threading
-import time
 
-USERNAME = re.compile(r'[a-z0-9][a-z0-9._-]{2,31}')
-MIN_PASSWORD, MAX_PASSWORD = 8, 128
-SCRYPT = {'n': 2 ** 14, 'r': 8, 'p': 1}
+TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')  # secrets.token_urlsafe(32)
 
 
 def default_path() -> Path:
@@ -36,48 +39,42 @@ def default_path() -> Path:
     return state / 'jarvis' / 'web' / 'onboarding.json'
 
 
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return now().isoformat(timespec='seconds')
 
 
 def empty_progress() -> dict:
-    return {'completed': {}, 'hints': {}, 'attempts': {}, 'steps': {}, 'sandbox': {}, 'unlocked_at': None}
+    return {'completed': {}, 'hints': {}, 'attempts': {}, 'steps': {}, 'player': {}, 'sandbox': {}, 'unlocked_at': None}
 
 
-def normalize_username(value: str) -> str | None:
-    value = (value or '').strip().lower()
-    return value if USERNAME.fullmatch(value) else None
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
 
 
-def hash_password(password: str, salt: bytes | None = None) -> dict:
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, dklen=32, **SCRYPT)
-    return {'salt': salt.hex(), 'hash': digest.hex(), **SCRYPT}
+def record_id(token: str | None) -> str | None:
+    """The stored key for a cookie token, or None if the token is malformed.
 
-
-def password_matches(password: str, record: dict) -> bool:
-    try:
-        digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(record['salt']), dklen=32,
-                                n=record['n'], r=record['r'], p=record['p'])
-    except (KeyError, ValueError, TypeError):
-        return False
-    return hmac.compare_digest(digest.hex(), record.get('hash', ''))
-
-
-def token_digest(token: str) -> str:
+    Any well-formed token is accepted: an unknown one simply has no progress
+    yet. Guessing another browser's 256-bit token is not practical, and a made
+    up token gains nothing because completion is earned through the API.
+    """
+    if not token or not TOKEN.fullmatch(token):
+        return None
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 class Store:
-    def __init__(self, path: Path | None = None, session_seconds: int | None = None):
+    def __init__(self, path: Path | None = None, keep_days: int | None = None):
         self.path = Path(path) if path else default_path()
-        hours = os.environ.get('JARVIS_WEB_SESSION_HOURS', '')
-        self.session_seconds = session_seconds or (int(hours) * 3600 if hours.isdigit() and int(hours) > 0 else 7 * 24 * 3600)
+        days = os.environ.get('JARVIS_WEB_TRAINING_DAYS', '')
+        self.keep_days = keep_days or (int(days) if days.isdigit() and int(days) > 0 else 180)
         self._lock = threading.RLock()
         self._data = None
         self._mtime = None
-        # Equalize timing for unknown usernames.
-        self._dummy = hash_password(secrets.token_hex(8))
 
     # ------------------------------------------------------------ file access
     def _read(self) -> dict:
@@ -85,13 +82,13 @@ class Store:
             mtime = self.path.stat().st_mtime_ns
         except FileNotFoundError:
             if self._data is None:
-                self._data = {'version': 1, 'learners': {}, 'sessions': {}}
+                self._data = {'version': 2, 'records': {}}
             return self._data
         if self._data is None or mtime != self._mtime:
             value = json.loads(self.path.read_text(encoding='utf-8'))
-            if not isinstance(value, dict) or not isinstance(value.get('learners'), dict):
-                raise RuntimeError(f'Onboarding state at {self.path} is unreadable; refusing to overwrite it.')
-            value.setdefault('sessions', {})
+            if not isinstance(value, dict) or not isinstance(value.get('records'), dict):
+                raise RuntimeError(f'Onboarding state at {self.path} is unreadable or from an older version; '
+                                   'move it aside instead of letting the server overwrite it.')
             self._data, self._mtime = value, mtime
         return self._data
 
@@ -103,109 +100,69 @@ class Store:
         temporary.replace(self.path)
         self._data, self._mtime = data, self.path.stat().st_mtime_ns
 
-    # --------------------------------------------------------------- learners
-    def create_learner(self, username: str, password: str) -> str:
-        name = normalize_username(username)
-        if name is None:
-            raise ValueError('Use 3–32 lowercase letters, numbers, dots, dashes, or underscores.')
-        if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
-            raise ValueError(f'Use a password of {MIN_PASSWORD}–{MAX_PASSWORD} characters.')
-        record = hash_password(password)
-        with self._lock:
-            data = deepcopy(self._read())
-            if name in data['learners']:
-                raise ValueError('That learner ID is already registered. Sign in instead.')
-            data['learners'][name] = {'password': record, 'created_at': now_iso(), 'progress': empty_progress()}
-            self._write(data)
-        return name
-
-    def verify(self, username: str, password: str) -> str | None:
-        name = normalize_username(username)
-        with self._lock:
-            learner = self._read()['learners'].get(name) if name else None
-        record = learner['password'] if learner else self._dummy
-        ok = password_matches(password or '', record)
-        return name if ok and learner else None
-
-    def exists(self, username: str) -> bool:
-        with self._lock:
-            return username in self._read()['learners']
-
-    def learners(self) -> list[dict]:
-        with self._lock:
-            data = self._read()
-            return [{'username': name, 'created_at': value.get('created_at'),
-                     'completed_tasks': len(value.get('progress', {}).get('completed', {})),
-                     'unlocked_at': value.get('progress', {}).get('unlocked_at')}
-                    for name, value in sorted(data['learners'].items())]
-
-    def delete_learner(self, username: str) -> bool:
-        with self._lock:
-            data = deepcopy(self._read())
-            if data['learners'].pop(username, None) is None:
-                return False
-            data['sessions'] = {k: v for k, v in data['sessions'].items() if v.get('user') != username}
-            self._write(data)
-            return True
-
-    # --------------------------------------------------------------- sessions
-    def create_session(self, username: str) -> str:
-        token = secrets.token_urlsafe(32)
-        with self._lock:
-            data = deepcopy(self._read())
-            current = time.time()
-            data['sessions'] = {k: v for k, v in data['sessions'].items() if v.get('expires', 0) > current}
-            data['sessions'][token_digest(token)] = {'user': username, 'expires': current + self.session_seconds}
-            self._write(data)
-        return token
-
-    def session_user(self, token: str | None) -> str | None:
-        if not token or len(token) > 128:
-            return None
-        with self._lock:
-            data = self._read()
-            session = data['sessions'].get(token_digest(token))
-            if not session or session.get('expires', 0) <= time.time():
-                return None
-            user = session.get('user')
-            return user if user in data['learners'] else None
-
-    def delete_session(self, token: str | None) -> None:
-        if not token:
-            return
-        with self._lock:
-            data = deepcopy(self._read())
-            if data['sessions'].pop(token_digest(token), None) is not None:
-                self._write(data)
+    def _prune(self, data: dict) -> None:
+        """Forget records nobody has used for keep_days, so the file stays small."""
+        cutoff = (now() - timedelta(days=self.keep_days)).isoformat(timespec='seconds')
+        data['records'] = {key: value for key, value in data['records'].items() if value.get('last_seen', '') >= cutoff}
 
     # --------------------------------------------------------------- progress
-    def progress(self, username: str) -> dict:
+    def progress(self, key: str) -> dict:
         with self._lock:
-            learner = self._read()['learners'].get(username)
-            progress = deepcopy(learner['progress']) if learner else empty_progress()
-        for key, value in empty_progress().items():
-            progress.setdefault(key, deepcopy(value))
+            record = self._read()['records'].get(key)
+            progress = deepcopy(record['progress']) if record else empty_progress()
+        for name, value in empty_progress().items():
+            progress.setdefault(name, deepcopy(value))
         return progress
 
-    def update_progress(self, username: str, change) -> dict:
-        """Apply change(progress) atomically and return the new progress."""
+    def update_progress(self, key: str, change) -> dict:
+        """Apply change(progress) atomically and return the new progress.
+
+        A record is written only once a browser does something, so visits that
+        never start training leave nothing behind.
+        """
         with self._lock:
             data = deepcopy(self._read())
-            learner = data['learners'].get(username)
-            if learner is None:
-                raise KeyError(username)
-            progress = learner.setdefault('progress', empty_progress())
-            for key, value in empty_progress().items():
-                progress.setdefault(key, deepcopy(value))
+            self._prune(data)
+            record = data['records'].setdefault(key, {'created_at': now_iso(), 'progress': empty_progress()})
+            record['last_seen'] = now_iso()
+            progress = record['progress']
+            for name, value in empty_progress().items():
+                progress.setdefault(name, deepcopy(value))
             change(progress)
             self._write(data)
             return deepcopy(progress)
 
-    def reset_progress(self, username: str) -> bool:
+    # ----------------------------------------------------------- administration
+    def records(self) -> list[dict]:
+        with self._lock:
+            data = self._read()
+            return [{'id': key[:12], 'created_at': value.get('created_at'), 'last_seen': value.get('last_seen'),
+                     'completed_tasks': len(value.get('progress', {}).get('completed', {})),
+                     'unlocked_at': value.get('progress', {}).get('unlocked_at')}
+                    for key, value in sorted(data['records'].items(), key=lambda item: item[1].get('last_seen', ''))]
+
+    def find(self, prefix: str) -> str | None:
+        """Resolve the short id shown to learners and in `list` to a full key."""
+        prefix = (prefix or '').strip().lower()
+        if not re.fullmatch(r'[0-9a-f]{6,64}', prefix):
+            return None
+        with self._lock:
+            matches = [key for key in self._read()['records'] if key.startswith(prefix)]
+        return matches[0] if len(matches) == 1 else None
+
+    def reset_progress(self, key: str) -> bool:
         with self._lock:
             data = deepcopy(self._read())
-            if username not in data['learners']:
+            if key not in data['records']:
                 return False
-            data['learners'][username]['progress'] = empty_progress()
+            data['records'][key]['progress'] = empty_progress()
+            self._write(data)
+            return True
+
+    def delete(self, key: str) -> bool:
+        with self._lock:
+            data = deepcopy(self._read())
+            if data['records'].pop(key, None) is None:
+                return False
             self._write(data)
             return True

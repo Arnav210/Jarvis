@@ -1,330 +1,398 @@
 .jarvis-onboarding {
+  color: #e3f5fc;
+}
+.jarvis-onboarding :focus-visible {
+  outline: 2px solid #6ee6ff;
+  outline-offset: 3px;
+}
+.jarvis-onboarding .jarvis-onboarding__topbar-link {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__main {
   display: block;
-  max-width: 1280px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 24px;
-  color: #edf3fa;
+  padding: 50px 20px 60px;
 }
-.jarvis-onboarding h1 {
-  font-size: 32px;
-  line-height: 1.25;
-  margin: 0;
+.jarvis-onboarding .jarvis-onboarding__main:focus {
+  outline: none;
 }
-.jarvis-onboarding h2 {
-  font-size: 22px;
-  margin: 0;
+.jarvis-onboarding .jarvis-onboarding__loading,
+.jarvis-onboarding .jarvis-onboarding__muted {
+  color: #9cb9c9;
 }
-.jarvis-onboarding h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 8px;
-}
-.jarvis-onboarding h4 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 8px;
-  color: #edf3fa;
-}
-.jarvis-onboarding p {
-  margin: 0;
-}
-.jarvis-onboarding input[type=text], .jarvis-onboarding input[type=password], .jarvis-onboarding input:not([type]) {
+.jarvis-onboarding .jarvis-onboarding__primary {
   min-height: 44px;
-  padding: 8px 12px;
-  background: #0b111b;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 8px;
-  color: #edf3fa;
-  width: 100%;
+  padding: 10px 20px;
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
+  font-weight: 600;
+  text-decoration: none;
 }
-.jarvis-onboarding input[type=text]:focus-visible, .jarvis-onboarding input[type=password]:focus-visible, .jarvis-onboarding input:not([type]):focus-visible {
-  outline: 2px solid #80d9ed;
-  outline-offset: 2px;
+.jarvis-onboarding .jarvis-onboarding__primary:hover {
+  border-color: #e3f5fc;
+  background: rgb(56.9019607843%, 91.9607843137%, 99.6470588235%);
 }
-.jarvis-onboarding .jarvis-onboarding__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  margin-bottom: 24px;
+.jarvis-onboarding .jarvis-onboarding__tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  color: #9cb9c9;
+  font: 10px/1.6 Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__intro {
+  max-width: 560px;
+}
+.jarvis-onboarding .jarvis-onboarding__intro h1 {
+  margin-bottom: 10px;
+}
+.jarvis-onboarding .jarvis-onboarding__lead {
+  color: #9cb9c9;
+  font-size: 16px;
+  line-height: 1.6;
 }
 .jarvis-onboarding .jarvis-onboarding__progress {
-  min-width: 240px;
-  font-size: 14px;
-  color: #a9b8cb;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  max-width: 420px;
+  margin-top: 30px;
+  font-size: 13px;
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__progress p {
+  white-space: nowrap;
 }
 .jarvis-onboarding .jarvis-onboarding__progress progress {
-  display: block;
-  width: 100%;
+  flex: 1;
   height: 6px;
-  margin-top: 8px;
-  accent-color: #80d9ed;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  accent-color: #6ee6ff;
+  overflow: hidden;
 }
-.jarvis-onboarding .jarvis-onboarding__layout {
+.jarvis-onboarding .jarvis-onboarding__progress progress::-webkit-progress-bar {
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress::-webkit-progress-value {
+  background: #6ee6ff;
+  border-radius: 999px;
+}
+.jarvis-onboarding .jarvis-onboarding__progress progress::-moz-progress-bar {
+  background: #6ee6ff;
+  border-radius: 999px;
+}
+.jarvis-onboarding .jarvis-onboarding__map {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
-.jarvis-onboarding .jarvis-onboarding__muted {
-  color: #a9b8cb;
-  font-size: 14px;
-}
-.jarvis-onboarding .jarvis-onboarding__help {
-  color: #a9b8cb;
-  font-size: 12px;
-  line-height: 1.6;
-  margin-top: 6px;
-}
-.jarvis-onboarding .jarvis-onboarding__nav {
-  background: #111d2b;
-  border-radius: 8px;
-  position: sticky;
-  top: 96px;
-  padding: 24px 16px;
-}
-.jarvis-onboarding .jarvis-onboarding__nav h2 {
-  font-size: 14px;
-  font-weight: 600;
-  color: #a9b8cb;
-  padding: 0 8px 12px;
-}
-.jarvis-onboarding .jarvis-onboarding__missions {
-  list-style: none;
-  margin: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 50px 0 10px;
   padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint {
+  position: relative;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint::before {
+  content: "";
+  position: absolute;
+  top: 33px;
+  right: 50%;
+  left: -50%;
+  height: 2px;
+  background: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint:first-child::before {
+  display: none;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint.is-completed + .jarvis-onboarding__checkpoint::before {
+  background: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: center;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button:hover {
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button:hover .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button[aria-disabled=true] {
+  cursor: not-allowed;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-button[aria-disabled=true]:hover .jarvis-onboarding__marker {
+  border-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 50%;
+  background: #060d15;
+  color: #9cb9c9;
+  font: 600 18px/1 Consolas, "Liberation Mono", monospace;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__checkpoint-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-.jarvis-onboarding .jarvis-onboarding__mission {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 12px 8px;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 4px;
-  color: #edf3fa;
-}
-.jarvis-onboarding .jarvis-onboarding__mission:hover:not(:disabled) {
-  background: #1c2d40;
-}
-.jarvis-onboarding .jarvis-onboarding__mission[aria-current=step] {
-  background: color-mix(in srgb, #80d9ed 12%, transparent);
-  border-left-color: #80d9ed;
-}
-.jarvis-onboarding .jarvis-onboarding__mission.is-locked {
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__mission.is-completed .jarvis-onboarding__mark {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-  border-color: #8ddba4;
-}
-.jarvis-onboarding .jarvis-onboarding__mission.is-current .jarvis-onboarding__mark {
-  color: #80d9ed;
-  border-color: #80d9ed;
-}
-.jarvis-onboarding .jarvis-onboarding__mark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 50%;
-  font-size: 13px;
-  line-height: 1;
-}
-.jarvis-onboarding .jarvis-onboarding__mission-title {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-}
-.jarvis-onboarding .jarvis-onboarding__mission-status {
-  display: block;
-  font-size: 12px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__unlock {
-  margin-top: 16px;
-  padding: 16px 8px 0;
-  border-top: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  font-size: 13px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__unlock .button {
-  margin-top: 12px;
-  width: 100%;
-}
-.jarvis-onboarding .jarvis-onboarding__lesson {
-  background: #111d2b;
-  border-radius: 8px;
-  padding: 32px;
   min-width: 0;
 }
-.jarvis-onboarding .jarvis-onboarding__lesson:focus {
-  outline: none;
-}
-.jarvis-onboarding .jarvis-onboarding__lesson:focus-visible {
-  outline: 2px solid #80d9ed;
-  outline-offset: 4px;
-}
-.jarvis-onboarding .jarvis-onboarding__lesson > * + * {
-  margin-top: 24px;
-}
-.jarvis-onboarding .jarvis-onboarding__lesson-header .eyebrow {
-  margin-bottom: 6px;
-}
-.jarvis-onboarding .jarvis-onboarding__state {
-  margin-top: 8px;
-  font-size: 13px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__state.is-completed {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-}
-.jarvis-onboarding .jarvis-onboarding__state.is-current {
-  color: #80d9ed;
-}
-.jarvis-onboarding .jarvis-onboarding__objective {
-  padding: 16px 20px;
-  border-left: 3px solid #80d9ed;
-  background: color-mix(in srgb, #80d9ed 12%, transparent);
-  border-radius: 0 6px 6px 0;
-}
-.jarvis-onboarding .jarvis-onboarding__objective p {
-  font-size: 15px;
-}
-.jarvis-onboarding .jarvis-onboarding__prose {
-  max-width: 72ch;
-  font-size: 15px;
-  line-height: 1.7;
-}
-.jarvis-onboarding .jarvis-onboarding__prose p + p, .jarvis-onboarding .jarvis-onboarding__prose p + ul, .jarvis-onboarding .jarvis-onboarding__prose ul + p {
-  margin-top: 12px;
-}
-.jarvis-onboarding .jarvis-onboarding__prose ul {
-  margin: 8px 0 0;
-  padding-left: 20px;
-}
-.jarvis-onboarding .jarvis-onboarding__prose li + li {
-  margin-top: 6px;
-}
-.jarvis-onboarding .jarvis-onboarding__example {
-  padding: 16px 20px;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 8px;
-}
-.jarvis-onboarding .jarvis-onboarding__example ol {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.7;
-}
-.jarvis-onboarding .jarvis-onboarding__locked p {
-  margin-bottom: 16px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__complete {
-  padding: 20px;
-  border: 1px solid #8ddba4;
-  border-radius: 8px;
-}
-.jarvis-onboarding .jarvis-onboarding__complete h3 {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-}
-.jarvis-onboarding .jarvis-onboarding__complete p {
-  margin-bottom: 16px;
-}
-.jarvis-onboarding .jarvis-onboarding__lesson-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding-top: 20px;
-  border-top: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-}
-.jarvis-onboarding .jarvis-onboarding__done {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
+.jarvis-onboarding .jarvis-onboarding__checkpoint-title {
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.35;
 }
-.jarvis-onboarding .jarvis-onboarding__task {
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 8px;
+.jarvis-onboarding .jarvis-onboarding__checkpoint-state {
+  color: #9cb9c9;
+  font-size: 12px;
 }
-.jarvis-onboarding .jarvis-onboarding__task.is-completed {
-  border-color: color-mix(in srgb, #8ddba4 45%, transparent);
+.jarvis-onboarding .is-completed .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
 }
-.jarvis-onboarding .jarvis-onboarding__task > * + * {
-  margin-top: 16px;
+.jarvis-onboarding .is-current .jarvis-onboarding__marker {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+  color: #e3f5fc;
+  box-shadow: 0 0 0 6px rgba(110, 230, 255, 0.12);
 }
-.jarvis-onboarding .jarvis-onboarding__task-head {
+.jarvis-onboarding .is-current .jarvis-onboarding__checkpoint-state {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .is-locked .jarvis-onboarding__checkpoint-title {
+  color: #9cb9c9;
+  font-weight: 500;
+}
+.jarvis-onboarding .jarvis-onboarding__map-note {
+  min-height: 1.5em;
+  color: #ffc27a;
+  font-size: 13px;
+  text-align: center;
+}
+.jarvis-onboarding .jarvis-onboarding__next {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
+  grid-template-areas: "eyebrow action" "title action" "summary action" "meta action";
+  column-gap: 30px;
+  align-items: center;
+  margin-top: 20px;
+  padding: 30px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-left: 3px solid #6ee6ff;
+  border-radius: 12px;
+  background: #0b1824;
 }
-.jarvis-onboarding .jarvis-onboarding__task-head .eyebrow {
-  grid-column: 1/-1;
-  margin-bottom: 2px;
+.jarvis-onboarding .jarvis-onboarding__next .eyebrow {
+  grid-area: eyebrow;
+  margin-bottom: 6px;
 }
-.jarvis-onboarding .jarvis-onboarding__task-head h3 {
+.jarvis-onboarding .jarvis-onboarding__next h2 {
+  grid-area: title;
+}
+.jarvis-onboarding .jarvis-onboarding__next .jarvis-onboarding__primary {
+  grid-area: action;
+}
+.jarvis-onboarding .jarvis-onboarding__next.is-complete {
+  border-left-color: #8ddba4;
+}
+.jarvis-onboarding .jarvis-onboarding__next-summary {
+  grid-area: summary;
+  margin-top: 6px;
+  color: #9cb9c9;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__next-meta {
+  grid-area: meta;
+  margin-top: 8px;
+  color: #9cb9c9;
+  font: 11px/1.6 Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+  color: #9cb9c9;
+  font-size: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-view {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-head .eyebrow {
   margin: 0;
 }
-.jarvis-onboarding .jarvis-onboarding__badge {
-  align-self: center;
+.jarvis-onboarding .jarvis-onboarding__back {
+  padding-left: 0;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__step.is-done {
+  border-color: #6ee6ff;
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__step[aria-current=step] {
+  border-color: #6ee6ff;
+  background: #6ee6ff;
+  color: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__activity {
+  padding: 30px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 12px;
+  background: #0b1824;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__activity-header h2:focus {
+  outline: none;
+}
+.jarvis-onboarding .jarvis-onboarding__done-badge {
+  color: #8ddba4;
   font-size: 12px;
-  color: #a9b8cb;
-  white-space: nowrap;
 }
-.jarvis-onboarding .jarvis-onboarding__badge.is-completed {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-  font-weight: 600;
-}
-.jarvis-onboarding .jarvis-onboarding__prompt {
+.jarvis-onboarding .jarvis-onboarding__goal {
+  flex-basis: 100%;
+  color: #9cb9c9;
   font-size: 15px;
-  max-width: 72ch;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__instruction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.jarvis-onboarding .jarvis-onboarding__instruction-label {
+  color: #6ee6ff;
+  font: 11px/1.5 Consolas, "Liberation Mono", monospace;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__result {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border-left: 3px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  background: #060d15;
+  line-height: 1.6;
+}
+.jarvis-onboarding .jarvis-onboarding__result[data-tone=success] {
+  border-left-color: #8ddba4;
+  background: rgb(11.4509803922%, 20.1176470588%, 21.1450980392%);
+}
+.jarvis-onboarding .jarvis-onboarding__result[data-tone=error] {
+  border-left-color: #ff9a7d;
+  background: rgb(17.7098039216%, 16.5490196078%, 19.0039215686%);
 }
 .jarvis-onboarding .jarvis-onboarding__actions {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.jarvis-onboarding .jarvis-onboarding__actions [data-nav] {
+  margin-left: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__hint-button[aria-disabled=true] {
+  color: #9cb9c9;
+  cursor: default;
 }
 .jarvis-onboarding .jarvis-onboarding__hints {
-  margin: 0;
-  padding-left: 20px;
-  color: #a9b8cb;
+  margin: 12px 0 0;
+  padding: 12px 15px 12px 30px;
+  border-radius: 8px;
+  background: #060d15;
+  color: #9cb9c9;
   font-size: 14px;
-}
-.jarvis-onboarding .jarvis-onboarding__hints:empty {
-  display: none;
+  line-height: 1.6;
 }
 .jarvis-onboarding .jarvis-onboarding__hints li + li {
   margin-top: 6px;
 }
-.jarvis-onboarding .jarvis-onboarding__feedback {
-  padding: 12px 16px;
-  border-left: 3px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  background: #0b111b;
-  border-radius: 0 4px 4px 0;
-  font-size: 14px;
+.jarvis-onboarding .jarvis-onboarding__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-.jarvis-onboarding .jarvis-onboarding__feedback[data-tone=success] {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-  border-left-color: #8ddba4;
+.jarvis-onboarding .jarvis-onboarding__toolbar .jarvis-onboarding__tag {
+  margin-left: auto;
 }
-.jarvis-onboarding .jarvis-onboarding__feedback[data-tone=error] {
-  color: color-mix(in srgb, #ff9a7d 72%, #edf3fa);
-  border-left-color: #ff9a7d;
+.jarvis-onboarding .jarvis-onboarding__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
+  cursor: pointer;
 }
-.jarvis-onboarding .jarvis-onboarding__questions > * + * {
-  margin-top: 16px;
+.jarvis-onboarding .jarvis-onboarding__filter input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__questions {
+  margin-top: 20px;
 }
 .jarvis-onboarding .jarvis-onboarding__field {
   margin: 0;
@@ -332,311 +400,698 @@
   border: 0;
 }
 .jarvis-onboarding .jarvis-onboarding__field legend {
-  padding: 0;
   margin-bottom: 8px;
+  padding: 0;
   font-weight: 600;
-  font-size: 14px;
 }
-.jarvis-onboarding .jarvis-onboarding__option {
+.jarvis-onboarding .jarvis-onboarding__field + .jarvis-onboarding__field {
+  margin-top: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__chips {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 44px;
-  padding: 12px;
-  border-radius: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__chip {
+  position: relative;
+  display: inline-flex;
   cursor: pointer;
+}
+.jarvis-onboarding .jarvis-onboarding__chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.jarvis-onboarding .jarvis-onboarding__chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 999px;
+  background: #102332;
   font-size: 14px;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.jarvis-onboarding .jarvis-onboarding__option + .jarvis-onboarding__option {
-  margin-top: 2px;
+.jarvis-onboarding .jarvis-onboarding__chip:hover span {
+  border-color: #6ee6ff;
 }
-.jarvis-onboarding .jarvis-onboarding__option:hover {
-  background: #1c2d40;
-}
-.jarvis-onboarding .jarvis-onboarding__option:has(input:checked) {
-  background: color-mix(in srgb, #80d9ed 12%, transparent);
-}
-.jarvis-onboarding .jarvis-onboarding__option input {
-  margin: 3px 0 0;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  accent-color: #80d9ed;
-}
-.jarvis-onboarding .jarvis-onboarding__field-note {
-  margin-top: 6px;
-  padding-left: 12px;
-  border-left: 3px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  font-size: 13px;
-}
-.jarvis-onboarding .jarvis-onboarding__field-note[data-tone=success] {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-  border-left-color: #8ddba4;
-}
-.jarvis-onboarding .jarvis-onboarding__field-note[data-tone=error] {
-  color: color-mix(in srgb, #ff9a7d 72%, #edf3fa);
-  border-left-color: #ff9a7d;
-}
-.jarvis-onboarding .jarvis-onboarding__terminal > * + * {
-  margin-top: 8px;
-}
-.jarvis-onboarding .jarvis-onboarding__terminal-label {
-  font-size: 13px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__terminal-screen {
-  max-height: 260px;
-  overflow: auto;
-  padding: 16px;
-  background: #0b111b;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 6px;
-  font: 13px/1.7 Consolas, "Liberation Mono", Menlo, monospace;
-}
-.jarvis-onboarding .jarvis-onboarding__terminal-screen:focus-visible {
-  outline: 2px solid #80d9ed;
+.jarvis-onboarding .jarvis-onboarding__chip input:focus-visible + span {
+  outline: 2px solid #6ee6ff;
   outline-offset: 2px;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-screen p {
+.jarvis-onboarding .jarvis-onboarding__chip input:checked + span {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+}
+.jarvis-onboarding .jarvis-onboarding__chip.is-right span {
+  border-color: #8ddba4;
+  background: rgb(11.4509803922%, 20.1176470588%, 21.1450980392%);
+}
+.jarvis-onboarding .jarvis-onboarding__chip.is-wrong span {
+  border-color: #ff9a7d;
+  background: rgb(17.7098039216%, 16.5490196078%, 19.0039215686%);
+}
+.jarvis-onboarding .jarvis-onboarding__events,
+.jarvis-onboarding .jarvis-onboarding__reveal {
+  margin-top: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__events h3,
+.jarvis-onboarding .jarvis-onboarding__reveal h3 {
+  margin-bottom: 8px;
+  color: #9cb9c9;
+  font-size: 12px;
+  font-weight: 500;
+}
+.jarvis-onboarding .jarvis-onboarding__event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid #6ee6ff;
+  background: #060d15;
+  font: 12px/1.6 Consolas, "Liberation Mono", monospace;
   overflow-wrap: anywhere;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-screen .is-system, .jarvis-onboarding .jarvis-onboarding__terminal-screen .is-output {
-  color: #a9b8cb;
+.jarvis-onboarding .jarvis-onboarding__event + .jarvis-onboarding__event {
+  margin-top: 4px;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-screen .is-input {
-  color: #edf3fa;
+.jarvis-onboarding .jarvis-onboarding__event strong {
+  font-family: inherit;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-screen .is-success {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
+.jarvis-onboarding .jarvis-onboarding__event.is-missing {
+  border-left-color: #ff9a7d;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-screen .is-error {
-  color: color-mix(in srgb, #ff9a7d 72%, #edf3fa);
+.jarvis-onboarding .jarvis-onboarding__event.is-returned {
+  border-left-color: #8ddba4;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-line {
+.jarvis-onboarding .jarvis-onboarding__event.is-people {
+  border-left-color: #ffc27a;
+}
+.jarvis-onboarding .jarvis-onboarding__event.is-none, .jarvis-onboarding .jarvis-onboarding__event.is-unknown {
+  border-left-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__preview {
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 15px;
+  padding: 12px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+}
+.jarvis-onboarding .jarvis-onboarding__preview-brand {
+  font: 700 12px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 1.2px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-link {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-color: transparent;
+  background: transparent;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-link:hover {
+  border-color: rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #0b1824;
+  transition: border-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel h3 {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-panel.is-highlighted {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-graph {
+  grid-column: 1/-1;
+}
+.jarvis-onboarding .jarvis-onboarding__bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  align-items: end;
+  height: 150px;
+}
+.jarvis-onboarding .jarvis-onboarding__bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__bar:hover {
+  background: rgba(110, 230, 255, 0.06);
+}
+.jarvis-onboarding .jarvis-onboarding__bar:hover .jarvis-onboarding__bar-fill {
+  background: rgb(31.4901960784%, 65.9607843137%, 74.2352941176%);
+}
+.jarvis-onboarding .jarvis-onboarding__bar[aria-pressed=true] .jarvis-onboarding__bar-fill {
+  background: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__bar-fill {
+  display: block;
+  min-height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: rgb(21.7843137255%, 45.7647058824%, 52.7647058824%);
+  transition: background-color 0.15s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p0 .jarvis-onboarding__bar-fill {
+  height: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p1 .jarvis-onboarding__bar-fill {
+  height: 28%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p2 .jarvis-onboarding__bar-fill {
+  height: 50%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p3 .jarvis-onboarding__bar-fill {
+  height: 72%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--p4 .jarvis-onboarding__bar-fill {
+  height: 86%;
+}
+.jarvis-onboarding .jarvis-onboarding__bar--blank .jarvis-onboarding__bar-fill {
+  height: 4px;
+  border: 1px dashed rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  background: transparent;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-note {
+  margin: 0 0 10px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo {
+  margin: 0 0 10px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #6ee6ff;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-photo figcaption {
+  margin-top: 4px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__bar-time {
+  color: #9cb9c9;
+  font: 10px Consolas, "Liberation Mono", monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+.jarvis-onboarding .jarvis-onboarding__preview-readout {
+  margin-top: 12px;
+  color: #9cb9c9;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__live-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+  border-radius: 6px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__live-screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.jarvis-onboarding .jarvis-onboarding__tag--over {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(6, 13, 21, 0.85);
+}
+.jarvis-onboarding .jarvis-onboarding__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__thumb[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(9.7490196078%, 20.7215686275%, 26.1411764706%);
+}
+.jarvis-onboarding .jarvis-onboarding__music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 15px;
+}
+.jarvis-onboarding .jarvis-onboarding__console {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+  overflow: hidden;
+}
+.jarvis-onboarding .jarvis-onboarding__console-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 15px;
+  border-bottom: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__console-log {
+  flex: 1;
+  min-height: 168px;
+  max-height: 260px;
+  padding: 12px 15px;
+  font: 13px/1.7 Consolas, "Liberation Mono", monospace;
+  overflow-y: auto;
+}
+.jarvis-onboarding .jarvis-onboarding__console-log p {
+  overflow-wrap: anywhere;
+}
+.jarvis-onboarding .jarvis-onboarding__console-note {
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__console-you {
+  margin-top: 8px;
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__console-jarvis {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__console-jarvis .jarvis-onboarding__tag {
+  padding: 0 4px;
+  font-size: 9px;
+}
+.jarvis-onboarding .jarvis-onboarding__console-line {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 6px 6px 16px;
-  background: #0b111b;
-  border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 6px;
-  font-family: Consolas, "Liberation Mono", Menlo, monospace;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-line label {
-  color: #80d9ed;
+.jarvis-onboarding .jarvis-onboarding__console-line label {
+  padding-left: 6px;
+  color: #6ee6ff;
+  font: 13px Consolas, "Liberation Mono", monospace;
   white-space: nowrap;
-  font-size: 13px;
 }
-.jarvis-onboarding .jarvis-onboarding__terminal-line input[type=text] {
+.jarvis-onboarding .jarvis-onboarding__console-line input {
   flex: 1;
   min-width: 0;
-  border: 0;
-  border-bottom: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-  border-radius: 0;
-  background: transparent;
-  font-family: Consolas, "Liberation Mono", Menlo, monospace;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  background: #0b1824;
+  font: 14px Consolas, "Liberation Mono", monospace;
 }
-.jarvis-onboarding .jarvis-onboarding__steps {
+.jarvis-onboarding .jarvis-onboarding__player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 10px;
+  background: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__player .eyebrow {
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing {
+  border-color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing .jarvis-onboarding__player-state {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__player.is-playing .jarvis-onboarding__player-disc {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+}
+.jarvis-onboarding .jarvis-onboarding__player-disc {
+  width: 64px;
+  height: 64px;
+  margin: 6px 0;
+  border: 2px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 50%;
+  background: #0b1824;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.jarvis-onboarding .jarvis-onboarding__player-state {
+  color: #9cb9c9;
+  font: 600 13px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__player-title {
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__player-artist,
+.jarvis-onboarding .jarvis-onboarding__player-note {
+  color: #9cb9c9;
   font-size: 13px;
-  color: #a9b8cb;
+}
+.jarvis-onboarding .jarvis-onboarding__player-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  color: #9cb9c9;
+  font-size: 13px;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__player-steps .is-done {
+  color: #8ddba4;
 }
 .jarvis-onboarding .jarvis-onboarding__archive {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 15px;
 }
-.jarvis-onboarding .jarvis-onboarding__archive-viewer > * + *, .jarvis-onboarding .jarvis-onboarding__viewer > * + * {
-  margin-top: 12px;
+.jarvis-onboarding .jarvis-onboarding__archive-list {
+  min-width: 0;
 }
-.jarvis-onboarding .jarvis-onboarding__gallery {
-  padding: 16px;
-  background: #0b111b;
-  border-radius: 6px;
+.jarvis-onboarding .jarvis-onboarding__count {
+  margin-bottom: 8px;
+  color: #9cb9c9;
+  font-size: 12px;
 }
-.jarvis-onboarding .jarvis-onboarding__gallery .capture-list {
-  max-height: 520px;
-}
-.jarvis-onboarding .jarvis-onboarding__toolbar {
+.jarvis-onboarding .jarvis-onboarding__captures {
   display: flex;
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jarvis-onboarding .jarvis-onboarding__capture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border-color: transparent;
+  background: #060d15;
+  text-align: left;
+}
+.jarvis-onboarding .jarvis-onboarding__capture img {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 48px;
+  border-radius: 4px;
+}
+.jarvis-onboarding .jarvis-onboarding__capture[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(9.7490196078%, 20.7215686275%, 26.1411764706%);
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text small {
+  color: #9cb9c9;
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text .has-changes {
+  color: #6ee6ff;
+}
+.jarvis-onboarding .jarvis-onboarding__capture-text .is-unknown {
+  color: #ffc27a;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer {
+  min-width: 0;
 }
 .jarvis-onboarding .jarvis-onboarding__frame {
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 4/3;
-  background: #0b111b;
-  border-radius: 4px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #060d15;
   overflow: hidden;
 }
 .jarvis-onboarding .jarvis-onboarding__frame img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: contain;
 }
-.jarvis-onboarding .jarvis-onboarding__frame .is-inspectable {
+.jarvis-onboarding .jarvis-onboarding__inspectable {
   cursor: crosshair;
 }
-.jarvis-onboarding .jarvis-onboarding__caption {
+.jarvis-onboarding .jarvis-onboarding__frame-label {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 8px;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 4px;
+  background: rgba(6, 13, 21, 0.88);
+  font: 11px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-empty {
+  color: #9cb9c9;
+}
+.jarvis-onboarding .jarvis-onboarding__objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.jarvis-onboarding .jarvis-onboarding__object {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
   font-size: 13px;
-  color: #a9b8cb;
 }
-.jarvis-onboarding .jarvis-onboarding__description {
+.jarvis-onboarding .jarvis-onboarding__object[aria-pressed=true] {
+  border-color: #6ee6ff;
+  background: rgb(14.4078431373%, 30.4156862745%, 36.4470588235%);
+  color: #e3f5fc;
+}
+.jarvis-onboarding .jarvis-onboarding__selection {
+  margin-top: 8px;
+  color: #9cb9c9;
   font-size: 13px;
-  color: #a9b8cb;
 }
-.jarvis-onboarding .jarvis-onboarding__description summary {
-  cursor: pointer;
-  min-height: 32px;
-  color: #80d9ed;
+.jarvis-onboarding .jarvis-onboarding__selection strong {
+  color: #e3f5fc;
 }
-.jarvis-onboarding .jarvis-onboarding__description p {
-  margin-top: 6px;
-  max-width: 72ch;
+.jarvis-onboarding .jarvis-onboarding__list-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
 }
-.jarvis-onboarding .jarvis-onboarding__inspector, .jarvis-onboarding .jarvis-onboarding__changes {
+.jarvis-onboarding .jarvis-onboarding__count--note {
+  font-size: 11px;
+}
+.jarvis-onboarding .jarvis-onboarding__latest {
+  color: #6ee6ff;
+  font: 10px Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0.5px;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.jarvis-onboarding .jarvis-onboarding__viewer-footer > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-step {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__frame-position {
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__inspector {
+  margin-top: 15px;
   padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
+  border-top: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
 }
 .jarvis-onboarding .jarvis-onboarding__inspector-head {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-}
-.jarvis-onboarding .jarvis-onboarding__archive-status {
-  font-size: 13px;
-  color: #a9b8cb;
-}
-.jarvis-onboarding .jarvis-onboarding__archive-status[data-tone=success] {
-  color: color-mix(in srgb, #8ddba4 82%, #edf3fa);
-  border-left-color: #8ddba4;
-}
-.jarvis-onboarding .jarvis-onboarding__archive-status[data-tone=error] {
-  color: color-mix(in srgb, #ff9a7d 72%, #edf3fa);
-  border-left-color: #ff9a7d;
-}
-.jarvis-onboarding.jarvis-onboarding--auth {
-  max-width: 520px;
-}
-.jarvis-onboarding .jarvis-onboarding__auth {
-  background: #111d2b;
-  border-radius: 8px;
-  padding: 32px;
-}
-.jarvis-onboarding .jarvis-onboarding__auth > * + * {
-  margin-top: 16px;
-}
-.jarvis-onboarding .jarvis-onboarding__lead {
-  color: #a9b8cb;
-  font-size: 15px;
-  line-height: 1.7;
-}
-.jarvis-onboarding .jarvis-onboarding__switch {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: #0b111b;
-  border-radius: 8px;
-}
-.jarvis-onboarding .jarvis-onboarding__switch button {
-  flex: 1;
-  min-height: 40px;
-  border: 0;
-  background: transparent;
-  color: #a9b8cb;
-  border-radius: 4px;
-}
-.jarvis-onboarding .jarvis-onboarding__switch button[aria-pressed=true] {
-  background: #1c2d40;
-  color: #edf3fa;
-  box-shadow: inset 0 -2px #80d9ed;
-}
-.jarvis-onboarding .jarvis-onboarding__form {
-  display: flex;
-  flex-direction: column;
-}
-.jarvis-onboarding .jarvis-onboarding__form label {
-  margin-top: 16px;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 6px;
-  font-weight: 600;
+}
+.jarvis-onboarding .jarvis-onboarding__inspector-head h3 {
+  margin: 0;
   font-size: 14px;
 }
-.jarvis-onboarding .jarvis-onboarding__form label:first-child {
-  margin-top: 0;
+.jarvis-onboarding .jarvis-onboarding__object small {
+  margin-left: 6px;
+  color: #9cb9c9;
+  font: 11px Consolas, "Liberation Mono", monospace;
 }
-.jarvis-onboarding .jarvis-onboarding__form .button {
-  margin-top: 24px;
+.jarvis-onboarding .jarvis-onboarding__compare-frames {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
 }
-@media (max-width: 900px) {
-  .jarvis-onboarding {
-    padding: 24px 16px;
+.jarvis-onboarding .jarvis-onboarding__compare-frame {
+  min-width: 0;
+  margin: 0;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgb(14.0196078431%, 29.6078431373%, 35.5882352941%);
+  border-radius: 8px;
+  background: #060d15;
+}
+.jarvis-onboarding .jarvis-onboarding__compare-frame figcaption {
+  margin-top: 6px;
+  color: #9cb9c9;
+  font: 12px Consolas, "Liberation Mono", monospace;
+}
+.jarvis-onboarding .jarvis-onboarding__side-switch {
+  display: none;
+}
+@media (max-width: 720px) {
+  .jarvis-onboarding .jarvis-onboarding__main {
+    padding: 30px 15px 60px;
   }
-  .jarvis-onboarding .jarvis-onboarding__layout {
+  .jarvis-onboarding .jarvis-onboarding__map {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    margin-top: 30px;
   }
-  .jarvis-onboarding .jarvis-onboarding__nav {
-    position: static;
+  .jarvis-onboarding .jarvis-onboarding__checkpoint::before {
+    top: -50%;
+    right: auto;
+    bottom: 50%;
+    left: 31px;
+    width: 2px;
+    height: auto;
   }
-  .jarvis-onboarding .jarvis-onboarding__missions {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  .jarvis-onboarding .jarvis-onboarding__checkpoint-button {
+    flex-direction: row;
+    gap: 15px;
+    padding: 6px;
+    text-align: left;
   }
-  .jarvis-onboarding .jarvis-onboarding__lesson {
+  .jarvis-onboarding .jarvis-onboarding__next {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "eyebrow" "title" "summary" "meta" "action";
     padding: 20px;
   }
+  .jarvis-onboarding .jarvis-onboarding__next .jarvis-onboarding__primary {
+    justify-self: start;
+    margin-top: 15px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__activity {
+    padding: 20px 15px;
+  }
+  .jarvis-onboarding .jarvis-onboarding__steps {
+    margin-left: 0;
+  }
+  .jarvis-onboarding .jarvis-onboarding__music,
   .jarvis-onboarding .jarvis-onboarding__archive {
     grid-template-columns: minmax(0, 1fr);
   }
-  .jarvis-onboarding .jarvis-onboarding__gallery {
-    order: -1;
+  .jarvis-onboarding .jarvis-onboarding__captures {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
   }
-  .jarvis-onboarding .jarvis-onboarding__archive > *, .jarvis-onboarding .jarvis-onboarding__nav, .jarvis-onboarding .jarvis-onboarding__lesson {
-    min-width: 0;
+  .jarvis-onboarding .jarvis-onboarding__captures li {
+    flex: 0 0 auto;
+  }
+  .jarvis-onboarding .jarvis-onboarding__capture {
+    width: auto;
+  }
+  .jarvis-onboarding .jarvis-onboarding__compare-frames {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jarvis-onboarding .jarvis-onboarding__compare-frames[data-side=before] .is-after, .jarvis-onboarding .jarvis-onboarding__compare-frames[data-side=after] .is-before {
+    display: none;
+  }
+  .jarvis-onboarding .jarvis-onboarding__side-switch {
+    display: flex;
   }
 }
-@media (max-width: 560px) {
-  .jarvis-onboarding .jarvis-onboarding__header {
-    flex-direction: column;
-    align-items: stretch;
+@media (max-width: 480px) {
+  .jarvis-onboarding .jarvis-onboarding__preview-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .jarvis-onboarding .jarvis-onboarding__progress {
-    min-width: 0;
+  .jarvis-onboarding .jarvis-onboarding__bar-time {
+    font-size: 9px;
   }
-  .jarvis-onboarding h1 {
-    font-size: 26px;
+  .jarvis-onboarding .jarvis-onboarding__bar:nth-child(even) .jarvis-onboarding__bar-time {
+    visibility: hidden;
   }
-  .jarvis-onboarding .jarvis-onboarding__lesson, .jarvis-onboarding .jarvis-onboarding__auth {
-    padding: 16px;
+  .jarvis-onboarding .jarvis-onboarding__console-line label {
+    display: none;
   }
-  .jarvis-onboarding .jarvis-onboarding__task {
-    padding: 16px;
-  }
-  .jarvis-onboarding .jarvis-onboarding__task-head {
-    grid-template-columns: 1fr;
-  }
-  .jarvis-onboarding .jarvis-onboarding__badge {
-    margin-top: 6px;
-  }
-  .jarvis-onboarding .jarvis-onboarding__missions {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-  .jarvis-onboarding .jarvis-onboarding__terminal-line {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 8px;
-  }
-  .jarvis-onboarding .jarvis-onboarding__terminal-line input[type=text] {
-    flex: none;
-    background: #111d2b;
-    border: 1px solid color-mix(in srgb, #a9b8cb 24%, transparent);
-    border-radius: 4px;
+  .jarvis-onboarding .jarvis-onboarding__actions [data-nav] {
+    width: 100%;
+    margin-left: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .jarvis-onboarding *, .jarvis-onboarding *::before, .jarvis-onboarding *::after {
+  .jarvis-onboarding * {
     transition: none !important;
     scroll-behavior: auto !important;
   }

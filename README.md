@@ -295,7 +295,7 @@ Use `git revert` for a committed rollback.
 | [Computer awareness](docs/COMPUTER_AWARENESS.md) | Inspection tools, boundaries, and voice/terminal examples. |
 | [Daily mission briefing](docs/MISSION_BRIEFING.md) | Local briefing format, preview, and console behavior. |
 | [Iron Man: Skyfall](docs/IRON_MAN.md) | Film controls, choreography, timing, and private audio setup. |
-| [Website onboarding](docs/ONBOARDING.md) | Learner sign-in, training missions, the access gate, configuration, and tests. |
+| [Website onboarding](docs/ONBOARDING.md) | The training mission map, the access gate, per-browser progress, configuration, and tests. |
 | [Repository policy](docs/REPOSITORY.md) | Tracked source, excluded private data, and publication review. |
 | [Readiness report](docs/READINESS.md) | Recorded verification and remaining setup limits. |
 | [Reorganization notes](docs/REORGANIZATION.md) | Source migration, compatibility, and recovery details. |

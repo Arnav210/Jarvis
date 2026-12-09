@@ -1,4 +1,4 @@
-"""Onboarding gate, progress, and grading checks with temporary state only.
+"""Training gate, progress, and grading checks with temporary state only.
 
 No camera, speaker, Spotify, shell command, or saved capture is used: hardware
 and subprocess entry points are replaced with failing stubs where relevant.
@@ -27,44 +27,57 @@ import onboarding  # noqa: E402
 import onboarding_admin  # noqa: E402
 import onboarding_fixtures as fixtures  # noqa: E402
 from onboarding_missions import MISSIONS, REQUIRED_TASKS, TASKS  # noqa: E402
-from onboarding_store import Store  # noqa: E402
-from onboarding_support import CLASS_CODE, SERVICE_TOKEN, temporary_settings  # noqa: E402
+from onboarding_store import Store, new_token, record_id  # noqa: E402
+from onboarding_support import SERVICE_TOKEN, temporary_settings  # noqa: E402
 
 PROTECTED = ['/', '/static/index.html', '/static/./index.html', '/static/onboarding.html', '/api/latest',
              '/api/occupancy', '/api/capture-status', '/api/object-monitor', '/api/mask-categories',
              '/api/live/stream.mjpg', '/api/detections/run', '/api/overlay/run', '/runs/run/original.png',
-             '/docs', '/openapi.json', '/future-route']
+             '/docs', '/openapi.json', '/future-route', '/login']
 CANONICAL = {'spotify_play': lambda step: f"play {step['song']['title']}", 'spotify_pause': lambda step: 'stop the music'}
 
 
+def attempt(client, task_id, **body):
+    return client.post(f'/api/onboarding/tasks/{task_id}/attempt', json=body).json()
+
+
+def act(client, task_id, **body):
+    return client.post(f'/api/onboarding/tasks/{task_id}/sandbox', json=body).json()
+
+
 def solve(client, task_id):
-    """Complete one task through the public API, as a learner would."""
+    """Complete one activity through the public API, as a learner would."""
     _, task = TASKS[task_id]
-    url = f'/api/onboarding/tasks/{task_id}'
-    if task['kind'] == 'command':
+    kind = task['kind']
+    if kind == 'pick':
+        return attempt(client, task_id, target=task['accept'][0])
+    if kind == 'command':
         result = None
         for step in task['steps']:
-            result = client.post(url + '/attempt', json={'command': CANONICAL[step['intent']](step)}).json()
+            result = attempt(client, task_id, command=CANONICAL[step['intent']](step))
         return result
-    if task['kind'] == 'archive':
-        expect = task['expect']
-        if expect.get('filter'):
-            client.post(url + '/sandbox', json={'action': 'filter', 'enabled': True})
-        if 'capture' in expect:
-            client.post(url + '/sandbox', json={'action': 'open', 'capture': expect['capture']})
-        if expect.get('view'):
-            client.post(url + '/sandbox', json={'action': 'view', 'view': expect['view']})
-        if 'detection' in expect:
-            detection = fixtures.detection_by_label(expect['capture'], expect['detection'])
-            client.post(url + '/sandbox', json={'action': 'select', 'detection': detection['id']})
-    return client.post(url + '/attempt', json={'answers': task.get('answers', {})}).json()
+    if kind == 'compare':
+        return attempt(client, task_id, answers=task['answers'])
+    expect, result = task['expect'], None
+    if 'filter' in expect:
+        result = act(client, task_id, action='filter', enabled=expect['filter'])
+    if 'capture' in expect:
+        result = act(client, task_id, action='open', capture=expect['capture'])
+    if expect.get('view'):
+        result = act(client, task_id, action='view', view=expect['view'])
+    if 'detection' in expect:
+        detection = fixtures.detection_by_label(expect['capture'], expect['detection'])
+        result = act(client, task_id, action='select', detection=detection['id'])
+    if task.get('fields'):
+        return attempt(client, task_id, answers=task['answers'])
+    return result
 
 
 def solve_missions(client, count=None):
     for mission in MISSIONS[:count]:
         for task in mission['tasks']:
             result = solve(client, task['id'])
-            assert result['status'] == 'completed', (task['id'], result)
+            assert result['task_completed'], (task['id'], result)
 
 
 class OnboardingTests(unittest.TestCase):
@@ -81,36 +94,53 @@ class OnboardingTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def learner(self, name='ada', password='correct-horse'):
+    def browser(self):
+        """A browser that has opened the training page and holds its cookie."""
         client = TestClient(server.app)
-        response = client.post('/api/auth/register', json={'username': name, 'password': password, 'enrollment_code': CLASS_CODE})
-        self.assertEqual(response.status_code, 201, response.text)
+        response = client.get('/onboarding')
+        self.assertEqual(response.status_code, 200, response.text)
         return client
 
     def missions(self, client):
         return client.get('/api/onboarding/missions').json()
 
     # ------------------------------------------------------------------ access
-    def test_anonymous_visitors_reach_only_login_and_static_assets(self):
+    def test_a_new_browser_only_reaches_training_and_static_assets(self):
         client = TestClient(server.app)
         for path in PROTECTED:
             with self.subTest(path=path):
                 response = client.get(path, follow_redirects=False)
                 if path.startswith(('/api/', '/runs/')):
-                    self.assertEqual(response.status_code, 401)
+                    self.assertEqual(response.status_code, 403)
                     self.assertNotIn('runs', response.json())
                 else:
-                    self.assertEqual(response.status_code, 303)
-                    self.assertTrue(response.headers['location'].startswith('/login'))
-        for path in ['/api/onboarding/missions', '/api/onboarding/fixtures/T-100.svg', '/api/onboarding/captures/T-100']:
-            self.assertEqual(client.get(path).status_code, 401)
-        self.assertEqual(client.get('/onboarding', follow_redirects=False).headers['location'], '/login?next=/onboarding')
-        self.assertIn('Sign in to start training', client.get('/login').text)
-        for asset in ['/static/style.css', '/static/onboarding.css', '/static/login.js', '/static/onboarding.js']:
+                    self.assertEqual((response.status_code, response.headers['location']), (303, '/onboarding'))
+        for path in ['/api/onboarding/missions', '/api/onboarding/status']:
+            self.assertEqual(client.get(path).status_code, 403)
+        for asset in ['/static/style.css', '/static/onboarding.css', '/static/onboarding.js']:
             self.assertEqual(client.get(asset).status_code, 200, asset)
+        page = client.get('/onboarding')
+        self.assertIn('Learn Jarvis by using it', page.text)
+        cookie = page.headers['set-cookie'].lower()
+        self.assertIn('jarvis_training=', cookie)
+        self.assertIn('httponly', cookie)
+        self.assertIn('samesite=lax', cookie)
+        # No accounts, passwords, or class codes remain.
+        for gone in ['/api/auth/login', '/api/auth/register', '/logout']:
+            self.assertIn(client.post(gone, json={}, follow_redirects=False).status_code, {303, 403}, gone)
+        self.assertNotRegex(page.text.lower(), r'password|class code|learner id|sign in')
 
-    def test_signed_in_learner_cannot_bypass_onboarding(self):
-        client = self.learner()
+    def test_visiting_the_page_twice_keeps_the_same_record(self):
+        client = self.browser()
+        first = client.get('/api/onboarding/status').json()['record']
+        self.assertNotIn('set-cookie', client.get('/onboarding').headers)
+        self.assertEqual(client.get('/api/onboarding/status').json()['record'], first)
+        # Visiting alone stores nothing; a record is written once training starts.
+        self.assertFalse(self.config.store.path.exists())
+
+    def test_a_browser_in_training_cannot_bypass_it(self):
+        client = self.browser()
+        solve_missions(client, 5)
         for path in PROTECTED:
             with self.subTest(path=path):
                 response = client.get(path, follow_redirects=False)
@@ -118,37 +148,38 @@ class OnboardingTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 403)
                 else:
                     self.assertEqual((response.status_code, response.headers['location']), (303, '/onboarding'))
-        self.assertEqual(client.get('/onboarding').status_code, 200)
-        self.assertEqual(client.get('/api/onboarding/missions').status_code, 200)
-        self.assertEqual(client.get('/login', follow_redirects=False).headers['location'], '/onboarding')
 
     def test_access_levels_normalize_paths(self):
         cases = {'/static/../api/latest': 'unlocked', '//static/index.html': 'unlocked', '/static/x/../index.html': 'unlocked',
                  '/static/INDEX.HTML': 'unlocked', '/static/app.js': 'public', '/api/onboarding/../latest': 'unlocked',
-                 '/api/onboardingx': 'unlocked', '/api/onboarding/missions': 'session', '/login': 'public', '': 'unlocked'}
+                 '/api/onboardingx': 'unlocked', '/api/onboarding/missions': 'training', '/onboarding': 'training',
+                 '/login': 'unlocked', '': 'unlocked'}
         for path, level in cases.items():
             with self.subTest(path=path):
                 self.assertEqual(onboarding.access_level(path), level)
 
-    def test_forged_flags_cookies_and_storage_cannot_unlock(self):
-        client = self.learner()
-        # Browser storage, cookies, or client-sent completion flags have no authority.
+    def test_forged_flags_cookies_and_tokens_cannot_unlock(self):
+        client = self.browser()
         client.cookies.set('jarvis_onboarding_complete', 'true')
         client.cookies.set('unlocked', '1')
         forged = {'answers': {}, 'completed': True, 'status': 'completed', 'task_completed': True, 'unlocked': True}
-        for task_id in REQUIRED_TASKS[:2]:
-            result = client.post(f'/api/onboarding/tasks/{task_id}/attempt', json=forged).json()
-            self.assertEqual(result['status'], 'try_again')
-            self.assertFalse(result['task_completed'])
+        for task_id in ['explore.live', 'explore.saved']:
+            result = client.post(f'/api/onboarding/tasks/{task_id}/attempt', json=forged)
+            self.assertEqual(result.status_code, 400)  # a pick needs a target; flags are ignored
         self.assertEqual(client.post('/api/onboarding/missions', json={'unlocked': True}).status_code, 405)
         self.assertEqual(client.get('/api/latest', headers={'X-Onboarding-Complete': 'true'}).status_code, 403)
         self.assertEqual(self.missions(client)['progress']['completed_tasks'], 0)
+        for token in ['forged', 'a' * 42, 'a' * 43 + '!', '../' * 15]:
+            stranger = TestClient(server.app)
+            stranger.cookies.set(onboarding.COOKIE, token)
+            self.assertEqual(stranger.get('/api/latest').status_code, 403, token)
+        # A well-formed made-up token is simply a fresh, empty record.
         stranger = TestClient(server.app)
-        stranger.cookies.set(onboarding.COOKIE, 'forged-session-token')
-        self.assertEqual(stranger.get('/api/latest').status_code, 401)
+        stranger.cookies.set(onboarding.COOKIE, new_token())
+        self.assertEqual(self.missions(stranger)['progress']['completed_tasks'], 0)
 
     def test_answer_keys_never_reach_the_browser(self):
-        client = self.learner()
+        client = self.browser()
         keys = set()
 
         def walk(value):
@@ -159,115 +190,180 @@ class OnboardingTests(unittest.TestCase):
             elif isinstance(value, list):
                 for item in value:
                     walk(item)
-        walk(self.missions(client))
-        self.assertFalse(keys & {'answers', 'expect', 'steps', 'feedback'}, keys)
-        # The correct choice for every question is absent from the payload.
-        payload = json.dumps(self.missions(client))
-        self.assertNotIn('"intent"', payload)
-        task = self.missions(client)['missions'][0]['tasks'][0]
-        self.assertEqual(task['hints'], [])
-        self.assertEqual(task['hint_total'], len(TASKS[task['id']][1]['hints']))
+        catalog = self.missions(client)
+        walk(catalog)
+        self.assertFalse(keys & {'answers', 'expect', 'steps', 'feedback', 'accept'}, keys)
+        self.assertNotIn('"intent"', json.dumps(catalog))
+        tasks = [t for m in catalog['missions'] for t in m['tasks']]
+        self.assertTrue(all(t['hints'] == [] and t['hint_total'] > 0 for t in tasks))
+        for task in tasks:
+            if task['kind'] == 'compare':
+                self.assertIsNone(task['reveal'])
+                self.assertNotIn('changes', task['captures']['after'])
+        # The images mission does not show change reports either.
+        solve_missions(client, 2)
+        self.assertNotIn('changes', act(client, 'images.overlay', action='open', capture='T-101')['capture'])
 
     # ----------------------------------------------------------------- grading
-    def test_incorrect_answers_and_opened_hints_do_not_complete_tasks(self):
-        client = self.learner()
-        wrong = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt',
-                            json={'answers': {'projector': 'saved', 'morning': 'live'}}).json()
+    def test_dashboard_preview_clicks_get_specific_feedback(self):
+        client = self.browser()
+        wrong = attempt(client, 'explore.live', target='bar-1030')
         self.assertEqual(wrong['status'], 'try_again')
-        self.assertEqual({f['status'] for f in wrong['fields']}, {'try_again'})
-        self.assertIn('live view', wrong['fields'][0]['message'].lower())
-        partial = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'answers': {'projector': 'live'}}).json()
-        self.assertEqual([f['status'] for f in partial['fields']], ['correct', 'missing'])
-        invalid = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'answers': {'projector': 'anything', 'morning': 'saved; drop'}}).json()
-        self.assertFalse(invalid['task_completed'])
+        self.assertIn('10:30', wrong['message'])
+        self.assertIn('live view', wrong['message'])
+        self.assertIn('archive', attempt(client, 'explore.live', target='nav-archive')['message'])
+        self.assertEqual(client.post('/api/onboarding/tasks/explore.live/attempt', json={'target': 'nav-admin'}).status_code, 400)
+        self.assertEqual(attempt(client, 'explore.live', target='live-start')['status'], 'completed')
+        self.assertIn('10:20', attempt(client, 'explore.saved', target='bar-1020')['message'])
+        self.assertIn('only this moment', attempt(client, 'explore.saved', target='nav-live')['message'])
+        self.assertIn('people graph', attempt(client, 'explore.saved', target='capture-T-203')['message'])
+        self.assertIn('10:50 AM', attempt(client, 'explore.saved', target='capture-T-205')['message'])
+        # An unanalyzed photo has no people count, so there is no bar to click.
+        self.assertEqual(client.post('/api/onboarding/tasks/explore.saved/attempt', json={'target': 'bar-1010'}).status_code, 400)
+        done = attempt(client, 'explore.saved', target='bar-1030')
+        self.assertTrue(done['mission_completed'])
+
+    def test_dashboard_preview_matches_the_real_graph_and_archive(self):
+        """Like /api/occupancy and app.js: analyzed photos only, each bar opens its photo."""
+        preview = self.missions(self.browser())['missions'][0]['tasks'][1]['preview']
+        bars = {bar['time']: bar for bar in preview['bars']}
+        self.assertEqual(bars['10:10']['people'], None)
+        self.assertNotIn('id', bars['10:10'])
+        self.assertEqual((bars['10:30']['id'], bars['10:30']['people'], bars['10:30']['capture']), ('bar-1030', 3, 'T-203'))
+        for bar in preview['bars']:
+            self.assertEqual(bar['people'], fixtures.people(bar['capture']))
+        # Daily captures: newest first, like /api/latest.
+        self.assertEqual([c['id'] for c in preview['captures']], ['T-206', 'T-205', 'T-204', 'T-203', 'T-202', 'T-201'])
+        # The real schedule (systemd/user/jarvis-capture.timer): every ten minutes.
+        minutes = [int(b['time'].split(':')[0]) * 60 + int(b['time'].split(':')[1]) for b in preview['bars']]
+        self.assertTrue(all(b - a == 10 for a, b in zip(minutes, minutes[1:])))
+
+    def test_hints_and_wrong_answers_never_complete_an_activity(self):
+        client = self.browser()
         for _ in range(5):
-            hints = client.post('/api/onboarding/tasks/meet-jarvis.practice/hint').json()
-        self.assertEqual(len(hints['hints']), len(TASKS['meet-jarvis.practice'][1]['hints']))
+            hints = client.post('/api/onboarding/tasks/explore.live/hint').json()
+        self.assertEqual(len(hints['hints']), len(TASKS['explore.live'][1]['hints']))
         self.assertFalse(hints['more'])
+        for target in ['nav-overview', 'nav-health', 'capture-T-201', 'bar-1040']:
+            self.assertFalse(attempt(client, 'explore.live', target=target)['task_completed'])
         mission = self.missions(client)['missions'][0]
         self.assertFalse(mission['tasks'][0]['completed'])
-        self.assertEqual(mission['status'], 'current')
-        right = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt',
-                            json={'answers': {'projector': 'live', 'morning': 'saved'}}).json()
-        self.assertEqual(right['status'], 'completed')
-        self.assertTrue(self.missions(client)['missions'][0]['tasks'][0]['completed'])
+        self.assertEqual(len(mission['tasks'][0]['hints']), 2)  # revealed hints persist
 
     def test_later_missions_stay_locked_until_earlier_ones_pass(self):
-        client = self.learner()
-        self.assertEqual(client.post('/api/onboarding/tasks/music-commands.practice/attempt', json={'command': 'play Neon Harbor'}).status_code, 409)
-        self.assertEqual(client.post('/api/onboarding/tasks/final-mission.music/hint').status_code, 409)
+        client = self.browser()
+        self.assertEqual(client.post('/api/onboarding/tasks/music.play/attempt', json={'command': 'play Neon Harbor'}).status_code, 409)
+        self.assertEqual(client.post('/api/onboarding/tasks/final.music/hint').status_code, 409)
+        self.assertEqual(client.post('/api/onboarding/tasks/images.select/sandbox', json={'action': 'clear'}).status_code, 409)
         self.assertEqual(client.post('/api/onboarding/tasks/unknown/attempt', json={}).status_code, 404)
         solve_missions(client, 1)
         statuses = [m['status'] for m in self.missions(client)['missions']]
         self.assertEqual(statuses, ['completed', 'current', 'locked', 'locked', 'locked', 'locked'])
 
-    def test_command_sequence_requires_correct_order_and_arguments(self):
-        client = self.learner()
+    def test_music_commands_drive_the_simulated_player(self):
+        client = self.browser()
         solve_missions(client, 1)
-        url = '/api/onboarding/tasks/music-commands.challenge/attempt'
-        solve(client, 'music-commands.practice')
-        early_stop = client.post(url, json={'command': 'stop the music'}).json()
-        self.assertEqual(early_stop['status'], 'try_again')
-        wrong_song = client.post(url, json={'command': 'play Neon Harbor'}).json()
-        self.assertIn('“neon harbor”', wrong_song['message'])
-        first = client.post(url, json={'command': 'Hey Jarvis, play the song Orbit Lines by Glass Signal!'}).json()
-        self.assertEqual((first['status'], first['step']), ('in_progress', 1))
-        self.assertTrue(first['reply'].startswith('[TRAINING SIMULATION]'))
-        self.assertFalse(first['task_completed'])
-        self.assertIn('cancel', client.post(url, json={'command': 'Jarvis stop'}).json()['message'])
-        done = client.post(url, json={'command': 'PAUSE THE MUSIC'}).json()
-        self.assertEqual(done['status'], 'completed')
+        player = lambda: self.missions(client)['missions'][1]['tasks'][1]['player']
+        self.assertEqual(player()['state'], 'stopped')
+        solve(client, 'music.play')
+        early = attempt(client, 'music.stop', command='stop the music')
+        self.assertIn('request a song', early['message'])
+        self.assertEqual(early['player']['state'], 'stopped')
+        wrong = attempt(client, 'music.stop', command='play Neon Harbor')
+        self.assertIn('“neon harbor”', wrong['message'])
+        self.assertEqual(wrong['player']['state'], 'stopped')
+        first = attempt(client, 'music.stop', command='Hey Jarvis, play the song Orbit Lines by Glass Signal!')
+        self.assertEqual((first['status'], first['step'], first['player']['state']), ('in_progress', 1, 'playing'))
+        self.assertTrue(first['simulated'])
+        self.assertEqual(first['reply'], 'Playing Orbit Lines by Glass Signal.')
+        self.assertEqual(player()['song']['title'], 'Orbit Lines')
+        self.assertIn('cancel', attempt(client, 'music.stop', command='Jarvis stop')['message'])
+        self.assertEqual(player()['state'], 'playing')
+        done = attempt(client, 'music.stop', command='PAUSE THE MUSIC')
+        self.assertEqual((done['status'], done['player']['state']), ('completed', 'stopped'))
         self.assertTrue(done['mission_completed'])
 
-    def test_archive_tasks_validate_the_sandbox_actions(self):
-        client = self.learner()
+    def test_image_selection_works_the_same_by_click_and_by_list(self):
+        client = self.browser()
         solve_missions(client, 2)
-        task = '/api/onboarding/tasks/images-detections'
-        nothing = client.post(task + '.practice/attempt', json={}).json()
-        self.assertIn('Open a capture', nothing['message'])
-        client.post(task + '.practice/sandbox', json={'action': 'open', 'capture': 'T-100'})
-        client.post(task + '.practice/sandbox', json={'action': 'view', 'view': 'overlay'})
-        self.assertIn('not the one', client.post(task + '.practice/attempt', json={}).json()['message'])
-        client.post(task + '.practice/sandbox', json={'action': 'open', 'capture': 'T-101'})
-        client.post(task + '.practice/sandbox', json={'action': 'view', 'view': 'photo'})
-        self.assertIn('Detection overlay', client.post(task + '.practice/attempt', json={}).json()['message'])
-        client.post(task + '.practice/sandbox', json={'action': 'view', 'view': 'overlay'})
-        self.assertEqual(client.post(task + '.practice/attempt', json={}).json()['status'], 'completed')
-        # Clicking the picture uses the same hit test as the dashboard.
-        state = client.post(task + '.challenge/sandbox', json={'action': 'open', 'capture': 'T-102'}).json()
-        self.assertEqual(state['detection'], None)
+        # Like the dashboard, the day opens on the latest capture, in Photo view.
+        start = client.get('/api/onboarding/tasks/images.overlay/sandbox').json()
+        self.assertEqual(([c['id'] for c in start['captures']], start['capture']['id'], start['view']),
+                         (['T-102', 'T-101', 'T-100'], 'T-102', 'original'))
+        self.assertIn('isn’t the one', attempt(client, 'images.overlay')['message'])
+        self.assertEqual(act(client, 'images.overlay', action='open', capture='T-100')['status'], 'working')
+        self.assertEqual(act(client, 'images.overlay', action='view', view='overlay')['status'], 'working')
+        self.assertIn('isn’t the one', attempt(client, 'images.overlay')['message'])
+        done = act(client, 'images.overlay', action='open', capture='T-101')
+        self.assertEqual((done['status'], done['task_completed']), ('completed', True))
+        # The sandbox is shared within the mission, so the overlay is still on.
+        state = act(client, 'images.select', action='open', capture='T-102')
+        self.assertEqual((state['view'], state['detection']), ('overlay', None))
         right_phone = fixtures.SPOT['right_phone']
-        state = client.post(task + '.challenge/sandbox', json={'action': 'hit', 'x': right_phone[0] + 4, 'y': right_phone[1] + 4}).json()
-        self.assertEqual(state['detection']['category'] + ' ' + str(state['detection']['number']), 'phone 1')
-        self.assertIn('Phone 1 is selected', client.post(task + '.challenge/attempt', json={}).json()['message'])
-        empty = client.post(task + '.challenge/sandbox', json={'action': 'hit', 'x': 600, 'y': 20}).json()
-        self.assertIn('No detection', empty['message'])
-        self.assertEqual(client.post(task + '.challenge/sandbox', json={'action': 'open', 'capture': 'T-999'}).status_code, 400)
-        self.assertEqual(client.post(task + '.challenge/sandbox', json={'action': 'select', 'detection': 63}).status_code, 400)
-        self.assertEqual(solve(client, 'images-detections.challenge')['status'], 'completed')
+        by_click = act(client, 'images.select', action='hit', x=right_phone[0] + 4, y=right_phone[1] + 4)
+        phone_1 = fixtures.detection_by_label('T-102', 'phone 1')
+        by_list = act(client, 'images.select', action='select', detection=phone_1['id'])
+        self.assertEqual(by_click['detection'], by_list['detection'])
+        self.assertEqual(by_click['message'], by_list['message'])
+        self.assertIn('right desk', by_click['message'])
+        self.assertEqual(by_click['status'], 'try_again')
+        missed = act(client, 'images.select', action='hit', x=600, y=20)
+        self.assertEqual((missed['message'], missed['detection']),
+                         ('No selected-category mask at this point. Try another object or choose from the list.', None))
+        # app.js setView() clears the selected object.
+        act(client, 'images.select', action='select', detection=phone_1['id'])
+        self.assertIsNone(act(client, 'images.select', action='view', view='original')['detection'])
+        act(client, 'images.select', action='view', view='overlay')
+        self.assertEqual(client.post('/api/onboarding/tasks/images.select/sandbox', json={'action': 'open', 'capture': 'T-999'}).status_code, 400)
+        self.assertEqual(client.post('/api/onboarding/tasks/images.select/sandbox', json={'action': 'select', 'detection': 63}).status_code, 400)
+        left_phone = fixtures.SPOT['left_phone']
+        clicked = act(client, 'images.select', action='hit', x=left_phone[0] + 6, y=left_phone[1] + 4)
+        self.assertEqual((clicked['status'], clicked['detection']['number']), ('completed', 2))
 
-    def test_changes_filter_matches_the_dashboard_rule(self):
-        client = self.learner()
+    def test_comparisons_teach_that_not_detected_is_not_removed(self):
+        client = self.browser()
+        solve_missions(client, 3)
+        wrong = attempt(client, 'changes.new', answers={'event': 'none'})
+        self.assertEqual((wrong['status'], wrong['fields'][0]['status']), ('try_again', 'try_again'))
+        self.assertIsNone(wrong['reveal'])
+        right = attempt(client, 'changes.new', answers={'event': 'new_object'})
+        self.assertEqual(right['reveal'], [{'event': 'new_object', 'message': 'NEW OBJECT DETECTED: phone_1'}])
+        gone = attempt(client, 'changes.hidden', answers={'conclusion': 'gone'})
+        self.assertIn('isn’t proof', gone['fields'][0]['message'])
+        self.assertEqual(attempt(client, 'changes.hidden', answers={'conclusion': 'blocked'})['status'], 'completed')
+        self.assertIn('already tracks', attempt(client, 'changes.returned', answers={'event': 'new_object'})['fields'][0]['message'])
+        back = attempt(client, 'changes.returned', answers={'event': 'object_returned'})
+        self.assertIn('laptop_1 RETURNED TO DESIGNATED LOCATION', [c['message'] for c in back['reveal']])
+        self.assertTrue(back['mission_completed'])
+        self.assertTrue(all(t['reveal'] for t in self.missions(client)['missions'][3]['tasks']))
+
+    def test_filter_hides_without_deleting_and_tells_unknown_from_unchanged(self):
+        client = self.browser()
         solve_missions(client, 4)
-        url = '/api/onboarding/tasks/changes-filter.challenge'
-        state = client.post(url + '/sandbox', json={'action': 'filter', 'enabled': True}).json()
-        self.assertEqual(state['shown'], 3)
-        self.assertEqual([c['id'] for c in state['captures']], ['T-203', 'T-205', 'T-206'])
-        self.assertEqual(client.post(url + '/sandbox', json={'action': 'open', 'capture': 'T-202'}).status_code, 400)
-        client.post(url + '/sandbox', json={'action': 'open', 'capture': 'T-205'})
-        answers = {'event_type': 'object_returned', 'object': 'chair_2', 'meaning': 'relocated'}
-        result = client.post(url + '/attempt', json={'answers': answers}).json()
-        self.assertEqual(result['status'], 'try_again')
-        self.assertIn('new object', result['fields'][2]['message'])
-        client.post(url + '/sandbox', json={'action': 'filter', 'enabled': False})
-        answers['meaning'] = 'redetected'
-        self.assertIn('Captures with changes only', client.post(url + '/attempt', json={'answers': answers}).json()['message'])
-        client.post(url + '/sandbox', json={'action': 'filter', 'enabled': True})
-        self.assertEqual(client.post(url + '/attempt', json={'answers': answers}).json()['status'], 'completed')
+        state = act(client, 'evidence.filter', action='filter', enabled=True)
+        self.assertEqual((state['shown'], state['total'], state['status']), (3, 6, 'completed'))
+        self.assertEqual([c['id'] for c in state['captures']], ['T-206', 'T-205', 'T-203'])
+        # The selection moves to the first capture still shown, as in app.js.
+        self.assertEqual(state['capture']['id'], 'T-206')
+        self.assertEqual(client.post('/api/onboarding/tasks/evidence.returned/sandbox', json={'action': 'open', 'capture': 'T-202'}).status_code, 400)
+        opened = act(client, 'evidence.returned', action='open', capture='T-205')
+        self.assertIn('object_returned', [c['event'] for c in opened['capture']['changes']])
+        self.assertIn('new object', attempt(client, 'evidence.returned', answers={'object': 'phone_1'})['fields'][0]['message'])
+        self.assertEqual(attempt(client, 'evidence.returned', answers={'object': 'chair_2'})['status'], 'completed')
+        self.assertIn('filter off', attempt(client, 'evidence.unknown', answers={'known': 'unknown'})['message'])
+        state = act(client, 'evidence.unknown', action='filter', enabled=False)
+        self.assertEqual(state['shown'], 6)
+        summaries = {c['id']: (c['summary'], c['analyzed']) for c in state['captures']}
+        self.assertEqual(summaries['T-201'], ('Not analyzed', False))
+        self.assertEqual(summaries['T-202'], ('No confirmed changes', True))
+        self.assertIsNone(act(client, 'evidence.unknown', action='open', capture='T-201')['capture']['changes'])
+        self.assertIn('No confirmed changes', attempt(client, 'evidence.unknown', answers={'known': 'nothing'})['fields'][0]['message'])
+        self.assertIn('never delete', attempt(client, 'evidence.unknown', answers={'known': 'deleted'})['fields'][0]['message'])
+        self.assertEqual(attempt(client, 'evidence.unknown', answers={'known': 'unknown'})['status'], 'completed')
 
-    # ------------------------------------------------------- unlock and identity
-    def test_all_missions_and_the_final_challenge_unlock_the_dashboard(self):
-        client = self.learner()
+    # ------------------------------------------------------- unlock and records
+    def test_the_final_challenge_unlocks_the_dashboard(self):
+        client = self.browser()
         solve_missions(client, 5)
         for task in MISSIONS[-1]['tasks'][:-1]:
             solve(client, task['id'])
@@ -280,113 +376,93 @@ class OnboardingTests(unittest.TestCase):
         home = client.get('/')
         self.assertEqual(home.status_code, 200)
         self.assertIn('Room <span>Analysis</span>', home.text)
-        self.assertIn('action="/logout"', home.text)
+        self.assertIn('href="/onboarding"', home.text)
+        self.assertNotIn('/logout', home.text)
         self.assertEqual(client.get('/static/index.html').status_code, 200)
         latest = client.get('/api/latest?day=2026-12-07')
         self.assertEqual((latest.status_code, latest.json()['runs']), (200, []))
-        self.assertTrue(client.get('/api/object-monitor').json()['recent_events'] == [])
+        self.assertEqual(client.get('/api/object-monitor').json()['recent_events'], [])
         self.assertEqual(client.get('/api/mask-categories').status_code, 200)
-        self.assertEqual(client.get('/login', follow_redirects=False).headers['location'], '/')
-        # Lessons stay available for review, and reviewing does not relock.
+        # Missions stay open for review, and replaying them does not relock.
         self.assertEqual(client.get('/onboarding').status_code, 200)
-        self.assertEqual(client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'answers': {}}).json()['status'], 'try_again')
-        self.assertTrue(self.missions(client)['progress']['unlocked'])
+        self.assertEqual(attempt(client, 'explore.live', target='bar-1030')['status'], 'try_again')
+        self.assertTrue(client.get('/api/onboarding/status').json()['unlocked'])
         self.assertEqual(client.get('/api/latest').status_code, 200)
 
-    def test_one_learners_progress_never_unlocks_another(self):
-        ada, grace = self.learner('ada'), self.learner('grace')
+    def test_one_browsers_progress_never_unlocks_another(self):
+        ada, grace = self.browser(), self.browser()
         solve_missions(ada)
         self.assertEqual(ada.get('/', follow_redirects=False).status_code, 200)
         self.assertEqual(grace.get('/', follow_redirects=False).headers['location'], '/onboarding')
         self.assertEqual(grace.get('/api/latest').status_code, 403)
         self.assertEqual(self.missions(grace)['progress']['completed_tasks'], 0)
-        self.assertEqual(self.missions(grace)['learner'], 'grace')
+        self.assertNotEqual(self.missions(ada)['record'], self.missions(grace)['record'])
 
-    def test_progress_survives_refresh_logout_and_server_restart(self):
-        client = self.learner('ada', 'correct-horse')
+    def test_progress_survives_reload_and_server_restart(self):
+        client = self.browser()
         solve_missions(client, 2)
-        before = self.missions(client)['progress']
-        self.assertEqual(self.missions(client)['progress'], before)  # refresh
-        self.assertEqual(client.post('/api/auth/logout').status_code, 200)
-        self.assertEqual(client.get('/api/onboarding/missions').status_code, 401)
-        # A new server process reads the same state file.
-        onboarding.configure(store=Store(self.config.store.path), enrollment_code=CLASS_CODE)
-        again = TestClient(server.app)
-        self.assertEqual(again.post('/api/auth/login', json={'username': 'ADA', 'password': 'correct-horse'}).status_code, 200)
-        self.assertEqual(self.missions(again)['progress'], before)
-        self.assertEqual([m['status'] for m in self.missions(again)['missions']][:3], ['completed', 'completed', 'current'])
+        act(client, 'images.overlay', action='open', capture='T-100')
+        before = self.missions(client)
+        self.assertEqual(self.missions(client), before)  # reload
+        stored = self.config.store.path.read_text()
+        self.assertNotIn(client.cookies.get(onboarding.COOKIE), stored)  # only the digest is stored
+        onboarding.configure(store=Store(self.config.store.path))  # a new server process
+        again = self.missions(client)
+        self.assertEqual(again['progress'], before['progress'])
+        self.assertEqual([m['status'] for m in again['missions']][:3], ['completed', 'completed', 'current'])
+        self.assertEqual(act(client, 'images.overlay', action='view', view='original')['capture']['id'], 'T-100')
 
-    def test_registration_and_login_rules(self):
-        client = TestClient(server.app)
-        register = lambda **body: client.post('/api/auth/register', json={'username': 'ada', 'password': 'correct-horse', 'enrollment_code': CLASS_CODE, **body})
-        self.assertEqual(register(enrollment_code='wrong-code').status_code, 403)
-        self.assertEqual(register(username='A').status_code, 400)
-        self.assertEqual(register(username='../ada').status_code, 400)
-        self.assertEqual(register(password='short').status_code, 400)
-        created = register()
-        self.assertEqual(created.status_code, 201)
-        cookie = created.headers['set-cookie'].lower()
-        self.assertIn('httponly', cookie)
-        self.assertIn('samesite=lax', cookie)
-        self.assertNotIn('correct-horse', self.config.store.path.read_text())
-        self.assertEqual(register().status_code, 400)  # duplicate learner
-        self.assertEqual(client.post('/api/auth/login', json={'username': 'ada', 'password': 'wrong'}).status_code, 401)
-        self.assertEqual(client.post('/api/auth/login', json={'username': 'nobody', 'password': 'wrong'}).status_code, 401)
-        for _ in range(10):
-            client.post('/api/auth/login', json={'username': 'ada', 'password': 'wrong'})
-        self.assertEqual(client.post('/api/auth/login', json={'username': 'ada', 'password': 'correct-horse'}).status_code, 429)
-        onboarding.configure(store=self.config.store, enrollment_code='')
-        self.assertEqual(register(username='grace').status_code, 503)
-        self.assertFalse(client.get('/api/auth/session').json()['registration_open'])
+    def test_idle_records_are_pruned(self):
+        old = new_token()
+        self.config.store.update_progress(record_id(old), lambda p: p['completed'].update({'explore.live': 'x'}))
+        with patch('onboarding_store.now', return_value=__import__('datetime').datetime(2099, 1, 1, tzinfo=__import__('datetime').timezone.utc)):
+            self.config.store.update_progress(record_id(new_token()), lambda p: None)
+        self.assertEqual(len(self.config.store.records()), 1)
+        self.assertEqual(self.config.store.progress(record_id(old))['completed'], {})
 
-    def test_sessions_expire_and_logout_form_clears_them(self):
-        onboarding.configure(store=Store(self.config.store.path, session_seconds=60), enrollment_code=CLASS_CODE)
-        client = self.learner()
-        with patch('onboarding_store.time.time', return_value=10 ** 11):
-            self.assertEqual(client.get('/api/onboarding/missions').status_code, 401)
-        response = client.post('/logout', follow_redirects=False)
-        self.assertEqual((response.status_code, response.headers['location']), (303, '/login'))
-        self.assertEqual(client.get('/api/onboarding/missions').status_code, 401)
-
-    def test_cross_site_writes_are_refused(self):
-        client = self.learner()
-        response = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'answers': {}},
-                               headers={'Origin': 'https://attacker.example'})
-        self.assertEqual(response.status_code, 403)
-        same = client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'answers': {}},
-                           headers={'Origin': 'http://testserver'})
-        self.assertEqual(same.status_code, 200)
+    def test_cross_site_writes_are_refused_even_behind_a_proxy(self):
+        client = self.browser()
+        url = '/api/onboarding/tasks/explore.live/attempt'
+        self.assertEqual(client.post(url, json={'target': 'nav-live'}, headers={'Origin': 'https://attacker.example'}).status_code, 403)
+        self.assertEqual(client.post(url, json={'target': 'nav-live'}, headers={'Sec-Fetch-Site': 'cross-site'}).status_code, 403)
+        self.assertEqual(client.post(url, json={'target': 'nav-live'}, headers={'Sec-Fetch-Site': 'same-site'}).status_code, 403)
+        # NetBird may forward a different Host; browsers still say same-origin.
+        proxied = {'Origin': 'https://jarvis.proxy.example', 'Sec-Fetch-Site': 'same-origin'}
+        self.assertEqual(client.post(url, json={'target': 'nav-overview'}, headers=proxied).status_code, 200)
+        forwarded = {'Origin': 'https://jarvis.proxy.example', 'X-Forwarded-Host': 'jarvis.proxy.example'}
+        self.assertEqual(client.post(url, json={'target': 'nav-overview'}, headers=forwarded).status_code, 200)
 
     # --------------------------------------------------- service integrations
     def test_service_token_reads_only_room_answer_endpoints(self):
-        onboarding.configure(store=self.config.store, enrollment_code=CLASS_CODE, service_token=SERVICE_TOKEN)
+        onboarding.configure(store=self.config.store, service_token=SERVICE_TOKEN)
         client = TestClient(server.app)
         headers = {'X-Jarvis-Service-Token': SERVICE_TOKEN}
         with patch.object(server, 'capture_runtime', return_value={}):
             self.assertEqual(client.get('/api/occupancy', headers=headers).status_code, 200)
             self.assertEqual(client.get('/api/capture-status', headers=headers).status_code, 200)
-            self.assertEqual(client.get('/api/capture-status', headers={'X-Jarvis-Service-Token': 'x' * 40}).status_code, 401)
+            self.assertEqual(client.get('/api/capture-status', headers={'X-Jarvis-Service-Token': 'x' * 40}).status_code, 403)
         for path in ['/api/latest', '/api/object-monitor', '/runs/run/original.png', '/', '/api/onboarding/missions']:
-            self.assertIn(client.get(path, headers=headers, follow_redirects=False).status_code, {401, 303}, path)
-        onboarding.configure(store=self.config.store, enrollment_code=CLASS_CODE, service_token='too-short')
-        self.assertEqual(client.get('/api/occupancy', headers={'X-Jarvis-Service-Token': 'too-short'}).status_code, 401)
+            self.assertIn(client.get(path, headers=headers, follow_redirects=False).status_code, {403, 303}, path)
+        onboarding.configure(store=self.config.store, service_token='too-short')
+        self.assertEqual(client.get('/api/occupancy', headers={'X-Jarvis-Service-Token': 'too-short'}).status_code, 403)
 
     # -------------------------------------------------------- training sandbox
     def test_training_has_no_hardware_shell_or_archive_side_effects(self):
         stop = AssertionError('Training must not run commands or contact devices')
         with patch.object(subprocess, 'run', side_effect=stop), patch.object(subprocess, 'Popen', side_effect=stop), \
              patch.object(server, 'urlopen', side_effect=stop), patch('os.system', side_effect=stop):
-            client = self.learner()
+            client = self.browser()
             solve_missions(client)
             for capture in fixtures.CAPTURES:
-                for view in ('photo', 'overlay'):
+                for view in ('original', 'overlay'):
                     client.get(f'/api/onboarding/fixtures/{capture}.svg?view={view}')
-            client.post('/api/onboarding/tasks/meet-jarvis.practice/attempt', json={'command': '$(reboot)'})
+            attempt(client, 'music.play', command='$(reboot)')
+            attempt(client, 'music.play', command="play x; __import__('os').system('id')")
         self.assertEqual(list(self.runs.iterdir()), [])
         self.assertEqual(list(self.monitor.iterdir()), [])
 
-    def test_training_fixtures_are_labeled_and_inert(self):
-        client = self.learner()
+    def test_sample_captures_are_labeled_and_inert(self):
+        client = self.browser()
         response = client.get('/api/onboarding/fixtures/T-104.svg?view=overlay&highlight=5')
         self.assertEqual(response.headers['content-type'], 'image/svg+xml')
         self.assertIn("default-src 'none'", response.headers['content-security-policy'])
@@ -394,43 +470,43 @@ class OnboardingTests(unittest.TestCase):
         self.assertNotRegex(response.text.lower(), r'<script|onload=|href=')
         self.assertEqual(client.get('/api/onboarding/fixtures/T-104.svg?view=raw').status_code, 404)
         self.assertEqual(client.get('/api/onboarding/fixtures/..%2Fserver.svg').status_code, 404)
-        detail = client.get('/api/onboarding/captures/T-104').json()
-        self.assertTrue(detail['training_fixture'])
-        self.assertNotIn('laptop', [d['category'] for d in detail['detections']])
+        self.assertNotIn('laptop', [d['category'] for d in fixtures.detections('T-104')])
         categories = {d['category'] for capture in fixtures.CAPTURES for d in fixtures.detections(capture)}
         sam3 = (HERE.parents[1] / 'src/jarvis/vision/sam3_process.py').read_text()
         self.assertTrue(all(f'"{c}"' in sam3 for c in categories), categories)
 
     def test_development_reset_is_off_by_default(self):
-        client = self.learner()
+        client = self.browser()
         solve_missions(client, 1)
         self.assertEqual(client.post('/api/onboarding/reset').status_code, 404)
-        onboarding.configure(store=self.config.store, enrollment_code=CLASS_CODE, dev_reset=True)
+        onboarding.configure(store=self.config.store, dev_reset=True)
         self.assertTrue(self.missions(client)['dev_reset'])
         self.assertEqual(client.post('/api/onboarding/reset').status_code, 200)
         self.assertEqual(self.missions(client)['progress']['completed_tasks'], 0)
 
-    def test_admin_tool_lists_resets_and_deletes_learners(self):
-        client = self.learner()
+    def test_admin_tool_lists_resets_and_deletes_records(self):
+        client = self.browser()
         solve_missions(client, 1)
+        short = self.missions(client)['record']
         path = str(self.config.store.path)
         with patch('sys.stdout') as out:
             self.assertEqual(onboarding_admin.main(['--state', path, 'list']), 0)
-            self.assertEqual(onboarding_admin.main(['--state', path, 'reset', 'ada']), 0)
-            self.assertEqual(onboarding_admin.main(['--state', path, 'reset', 'nobody']), 1)
+            self.assertEqual(onboarding_admin.main(['--state', path, 'reset', short]), 0)
+            self.assertEqual(onboarding_admin.main(['--state', path, 'reset', 'abc']), 1)
         printed = ''.join(str(call.args[0]) for call in out.write.call_args_list)
-        self.assertIn('ada', printed)
-        self.assertNotIn('correct-horse', printed)
-        self.assertEqual(self.missions(client)['progress']['completed_tasks'], 0)  # server sees the change
+        self.assertIn(short, printed)
+        self.assertNotIn(client.cookies.get(onboarding.COOKIE), printed)
+        self.assertEqual(self.missions(client)['progress']['completed_tasks'], 0)  # the server sees the change
         with patch('sys.stdout'):
-            self.assertEqual(onboarding_admin.main(['--state', path, 'delete', 'ada']), 0)
-        self.assertEqual(client.get('/api/onboarding/missions').status_code, 401)
+            self.assertEqual(onboarding_admin.main(['--state', path, 'delete', short]), 0)
+        self.assertEqual(self.config.store.records(), [])
 
 
 class StylesheetTests(unittest.TestCase):
     FRONTEND = HERE.parent / 'frontend'
+    COMPONENT = FRONTEND / 'scss' / 'jarvis-onboarding.scss'
 
-    def test_onboarding_rules_are_scoped_to_the_component(self):
+    def test_compiled_rules_are_nested_beneath_the_component(self):
         css = (self.FRONTEND / 'onboarding.css').read_text()
         css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
         css = re.sub(r'@[^{;]+\{', '{', css)  # keep the rules inside @media
@@ -439,25 +515,158 @@ class StylesheetTests(unittest.TestCase):
         for group in selectors:
             for selector in group.split(','):
                 selector = selector.strip()
-                if not selector or re.fullmatch(r'(from|to|\d+%)', selector):
+                if not selector:
                     continue
                 with self.subTest(selector=selector):
-                    self.assertTrue(selector.startswith('.jarvis-onboarding'), selector)
+                    self.assertTrue(selector == '.jarvis-onboarding' or selector.startswith('.jarvis-onboarding '), selector)
 
-    def test_component_uses_shared_variables_not_scattered_colors(self):
-        component = (self.FRONTEND / 'scss' / '_jarvis-onboarding.scss').read_text()
-        self.assertNotRegex(component, r'#[0-9a-fA-F]{3,8}\b')
+    def test_component_follows_the_ocs_sass_guide(self):
+        component = self.COMPONENT.read_text()
+        self.assertTrue(component.startswith('@import "materials/main.scss";'))
+        self.assertNotRegex(component, r'#[0-9a-fA-F]{3,8}\b')  # colors only from shared variables
+        for variable in ['$accent', '$text', '$text-muted', '$bg-1', '$bg-2', '$green', '$red', '$spacing-', '$radius-']:
+            self.assertIn(variable, component)
+        # Ruby Sass in the OCS Jekyll build: no module system or modern color syntax.
+        self.assertNotRegex(component, r'@use|@forward|math\.|color\.|rgba?\([^)]*/')
         self.assertNotIn('!important;', component.replace('transition: none !important; scroll-behavior: auto !important;', ''))
-        html = (self.FRONTEND / 'onboarding.html').read_text() + (self.FRONTEND / 'login.html').read_text()
+        html = (self.FRONTEND / 'onboarding.html').read_text()
         self.assertNotRegex(html, r'\sstyle=|<style')
-        self.assertEqual(html.count('onboarding.css'), 2)
+        self.assertEqual(html.count('onboarding.css'), 1)
+        script = (self.FRONTEND / 'onboarding.js').read_text()
+        self.assertNotRegex(script, r'\.style\.|innerHTML|insertAdjacentHTML|eval\(|new Function')
 
     @unittest.skipUnless(shutil.which('sass'), 'Dart Sass is not installed')
     def test_compiled_stylesheet_is_current(self):
-        result = subprocess.run(['sass', '--no-source-map', '--silence-deprecation=import', '--style=expanded',
+        result = subprocess.run(['sass', '--no-source-map', '--silence-deprecation=import,global-builtin', '--style=expanded',
                                  str(self.FRONTEND / 'scss' / 'onboarding.scss')], capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.strip(), (self.FRONTEND / 'onboarding.css').read_text().strip(),
                          'Recompile Jarvis-Web/frontend/onboarding.css (see docs/ONBOARDING.md).')
+
+
+class RealJarvisTests(unittest.TestCase):
+    """Training must teach the real website, schedule, and monitor, not invented ones."""
+    ROOT = HERE.parent.parent
+    FRONTEND = HERE.parent / 'frontend'
+    # Each training day in order. Captures that were never analyzed are skipped
+    # by the monitor; 'hidden-9:10' is the unshown 9:10 picture the 9:20 alert
+    # depends on (the same scene as 9:20). The first picture seeds the inventory.
+    DAYS = [['T-100', 'T-101', 'T-102', 'hidden-9:10', 'T-104', 'T-106'],
+            ['T-201', 'T-202', 'T-203', 'T-204', 'T-205', 'T-206'],
+            ['T-301', 'T-302', 'T-303', 'T-304', 'T-305']]
+
+    def replay(self, day):
+        """object_monitor.py's rules: ROI match, two misses before MISSING, RETURNED
+        only after MISSING, unmatched detections become new numbered objects."""
+        margin, tracked, people, expected = 100, {}, None, {}
+        for step, capture_id in enumerate(day):
+            capture = fixtures.CAPTURES[capture_id if capture_id in fixtures.CAPTURES else 'T-104']
+            if capture['changes'] is None and step:
+                continue  # never analyzed, so the monitor never saw it
+            found = [o for o in capture['objects'] if o['detected']]
+            count = sum(o['category'] == 'person' for o in found)
+            things = [o for o in found if o['category'] != 'person']
+            events = []
+            if people is not None and count != people:
+                events.append(f'PERSON COUNT CHANGED: {people} -> {count}')
+            people, used = count, set()
+            for name, item in tracked.items():
+                x1, y1, x2, y2 = item['roi']
+                match = next((i for i, o in enumerate(things) if i not in used and o['category'] == item['type']
+                              and x1 <= (o['box'][0] + o['box'][2]) / 2 <= x2 and y1 <= (o['box'][1] + o['box'][3]) / 2 <= y2), None)
+                if match is not None:
+                    used.add(match)
+                    if item['status'] == 'missing':
+                        events.append(f'{name} RETURNED TO DESIGNATED LOCATION')
+                    item.update(status='present', misses=0, alerted=False)
+                else:
+                    item['misses'] += 1
+                    if item['misses'] >= 2:
+                        item['status'] = 'missing'
+                        if not item['alerted']:
+                            item['alerted'] = True
+                            events.append(f'{name.upper()} MISSING FROM DESIGNATED LOCATION')
+            for i, o in enumerate(things):
+                if i in used:
+                    continue
+                numbers = [int(n.rsplit('_', 1)[1]) for n, t in tracked.items() if t['type'] == o['category']]
+                name = f"{o['category']}_{max(numbers, default=0) + 1}"
+                x1, y1, x2, y2 = o['box']
+                tracked[name] = {'type': o['category'], 'status': 'present', 'misses': 0, 'alerted': False,
+                                 'roi': [max(0, x1 - margin), max(0, y1 - margin),
+                                         min(fixtures.WIDTH, x2 + margin), min(fixtures.HEIGHT, y2 + margin)]}
+                events.append(f'NEW OBJECT DETECTED: {name}')
+            if step and capture_id in fixtures.CAPTURES:  # the first picture only seeds the inventory
+                expected[capture_id] = events
+        return expected
+
+    def test_sample_events_follow_the_object_monitor(self):
+        monitor = (self.ROOT / 'src' / 'jarvis' / 'vision' / 'object_monitor.py').read_text()
+        self.assertIn('MISSING_FRAMES_REQUIRED = 2', monitor)
+        self.assertIn('ROI_MARGIN = 100', monitor)
+        for day in self.DAYS:
+            for capture_id, events in self.replay(day).items():
+                recorded = [c['message'] for c in fixtures.CAPTURES[capture_id]['changes']]
+                self.assertEqual(sorted(recorded), sorted(events), capture_id)
+                self.assertEqual(fixtures.people(capture_id),
+                                 sum(o['category'] == 'person' and o['detected'] for o in fixtures.CAPTURES[capture_id]['objects']))
+
+    def test_sample_times_follow_the_capture_timer(self):
+        unit = (self.ROOT / 'systemd' / 'user' / 'jarvis-capture.timer').read_text()
+        expressions = [line.split('=', 1)[1] for line in unit.splitlines() if line.startswith('OnCalendar=')]
+        from datetime import date
+        slots, _ = server.capture_slots(date(2026, 12, 7), expressions)  # a Monday
+        clock = {slot.strftime('%I:%M %p').lstrip('0') for slot in slots}
+        self.assertEqual(len(slots), 46)
+        self.assertEqual((min(slots).strftime('%H:%M'), max(slots).strftime('%H:%M')), ('08:10', '15:40'))
+        self.assertTrue(all(b - a == slots[1] - slots[0] for a, b in zip(slots, slots[1:])))
+        for capture_id, capture in fixtures.CAPTURES.items():
+            self.assertIn(capture['time'], clock, capture_id)
+
+    def test_training_uses_the_dashboard_labels(self):
+        dashboard = (self.FRONTEND / 'index.html').read_text() + (self.FRONTEND / 'app.js').read_text()
+        training = (self.FRONTEND / 'onboarding.js').read_text()
+        missions = json.dumps([m for m in MISSIONS], ensure_ascii=False)
+        for label in ['Overview', 'Capture health', 'Live', 'Archive', 'Start live view', 'People in the room',
+                      'Capture archive', 'Daily captures', 'Captures with changes only', 'Photo', 'Detection overlay',
+                      'Object inspector', 'Clear selection ×', 'Changes in this capture', 'ORIGINAL FRAME',
+                      'DETECTION OVERLAY', 'INSPECTING', 'captures on this day shown',
+                      'This capture has no recorded change analysis.', 'No confirmed changes recorded for this capture.',
+                      'Selected mask highlighted; the rest of the picture is dimmed.',
+                      'detections in the selected categories. Choose an object below or click the picture.',
+                      'Numbers apply to this picture only. A detection score is a model estimate.',
+                      'observed at', 'saved capture']:
+            self.assertIn(label, dashboard, label)
+            self.assertIn(label, training, label)
+        backend = (HERE.parent / 'backend' / 'onboarding.py').read_text()
+        miss = 'No selected-category mask at this point. Try another object or choose from the list.'
+        self.assertIn(miss, dashboard)
+        self.assertIn(miss, backend)
+        for summary in ['Not analyzed', 'No confirmed changes', 'recorded', 'inspect frame']:
+            self.assertIn(summary, dashboard)
+        self.assertEqual(fixtures.summary([{'event': 'new_object', 'message': ''}]), '1 recorded change · inspect frame')
+        # The training no longer calls the photo view "Original".
+        self.assertNotIn("'Original'", training)
+        self.assertNotIn('Original /', missions)
+
+    def test_selected_object_is_drawn_like_the_dashboard_highlight(self):
+        """server.py highlight_detection(): dimmed photo, only the selected object outlined."""
+        self.assertIn('Image.new(\'RGB\', size, (0, 0, 0)), .63)', (HERE.parent / 'backend' / 'server.py').read_text())
+        phone = fixtures.detection_by_label('T-102', 'phone 2')
+        for view in ('original', 'overlay'):
+            svg = fixtures.render_svg('T-102', view, phone['id'])
+            self.assertIn('fill-opacity="0.63"', svg)
+            self.assertIn('>phone 2<', svg)
+            self.assertNotIn('>monitor 1<', svg)
+        self.assertIn('>monitor 1<', fixtures.render_svg('T-102', 'overlay'))
+        self.assertNotIn('fill-opacity="0.63"', fixtures.render_svg('T-102', 'overlay'))
+
+    def test_voice_hint_matches_the_real_image_commands(self):
+        router = (self.ROOT / 'src' / 'jarvis' / 'assistant' / 'jarvis_assistant.py').read_text()
+        self.assertIn('open_latest_image(masked=True)', router)
+        self.assertIn('open_latest_image()', router)
+        self.assertNotRegex(router, r'open_image\(|open_capture\(')
+        hint = ' '.join(TASKS['images.overlay'][1]['hints'])
+        self.assertIn('latest image or the latest masked image', hint)
 
 
 if __name__ == '__main__':

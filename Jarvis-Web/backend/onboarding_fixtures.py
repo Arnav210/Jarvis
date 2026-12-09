@@ -28,7 +28,6 @@ SPOT = {
     'right_chair': [430, 318, 500, 420],
     'center_chair': [272, 318, 338, 420],
     'door_chair': [480, 352, 548, 452],
-    'back_phone': [278, 288, 310, 300],
 }
 
 
@@ -64,7 +63,14 @@ def base(*, laptop=True, center_chair=True, right_chair=True):
 
 
 CAPTURES = {
-    # Mission 3: images and detections.
+    # Every sequence below follows object_monitor.py: a tracked object becomes
+    # MISSING only after two processed pictures in a row without it (alerted
+    # once), RETURNED is logged only for an object that was missing, any
+    # unmatched detection is registered as a NEW OBJECT with the next number,
+    # and PERSON COUNT CHANGED compares with the previous processed picture.
+    # Pictures follow jarvis-capture.timer: every ten minutes, 8:10 AM-3:40 PM.
+
+    # Morning, 8:10-9:30 (Missions 3 and 4).
     'T-100': {'time': '8:10 AM', 'objects': base(), 'changes': [],
               'description': 'Training classroom at 8:10. A window on the left wall, a whiteboard, and a door on the right. A laptop on the left desk, a monitor and Mac mini on the right desk, and three empty chairs.'},
     'T-101': {'time': '8:20 AM', 'objects': base() + [item('phone', 'right_phone', score=0.81, position='On the right desk, left of the monitor')],
@@ -75,36 +81,49 @@ CAPTURES = {
                                    item('phone', 'left_phone', score=0.78, position='On the left desk, below the window, right of the laptop')],
               'changes': [event('new_object', 'NEW OBJECT DETECTED: phone_2')],
               'description': 'Training classroom at 8:30. Two phones: one on each desk. The laptop is on the left desk, below the window.'},
-    # Mission 4: understanding object changes (shown with their events).
-    'T-103': {'time': '9:00 AM', 'objects': base() + [item('phone', 'back_phone', score=0.74, position='On the edge of the left desk, near the middle of the room')],
-              'changes': [event('new_object', 'NEW OBJECT DETECTED: phone_3')],
-              'description': 'Training classroom at 9:00. A phone now lies near the middle of the room on the edge of the left desk. No phone was tracked at that spot before.'},
+    # 9:10 (not shown): a person arrives (0 -> 1) and hides the laptop for the first time.
     'T-104': {'time': '9:20 AM',
               'objects': base(laptop=False) + [item('laptop', 'left_laptop', detected=False),
+                                               item('phone', 'right_phone', score=0.83, position='On the right desk, left of the monitor'),
+                                               item('phone', 'left_phone', score=0.76, position='On the left desk, right of the laptop'),
                                                person([130, 150, 216, 452], 'Standing in front of the left desk, below the window')],
-              'changes': [event('person_count_changed', 'PERSON COUNT CHANGED: 0 -> 1'),
-                          event('object_missing', 'LAPTOP_1 MISSING FROM DESIGNATED LOCATION')],
-              'description': 'Training classroom at 9:20. A person stands in front of the left desk, covering most of it. Only a thin edge of the laptop is visible behind them. Jarvis did not detect a laptop.'},
-    # Mission 5: the changes-only filter.
+              'changes': [event('object_missing', 'LAPTOP_1 MISSING FROM DESIGNATED LOCATION')],
+              'description': 'Training classroom at 9:20. A person stands in front of the left desk, covering most of it. Only a thin edge of the laptop is visible behind them. Jarvis did not detect the laptop here or at 9:10. Both phones are still on the desks.'},
+    'T-106': {'time': '9:30 AM',
+              'objects': base() + [item('phone', 'right_phone', score=0.84, position='On the right desk, left of the monitor'),
+                                   item('phone', 'left_phone', score=0.77, position='On the left desk, below the window, right of the laptop')],
+              'changes': [event('person_count_changed', 'PERSON COUNT CHANGED: 1 -> 0'),
+                          event('object_returned', 'laptop_1 RETURNED TO DESIGNATED LOCATION')],
+              'description': 'Training classroom at 9:30. The person has left. The laptop is visible again on the left desk, below the window.'},
+
+    # Another day, 10:10-11:00 (Missions 1 and 5).
     'T-201': {'time': '10:10 AM', 'objects': base(), 'changes': None,
-              'description': 'Training classroom at 10:10. This capture has not been analyzed for changes yet.'},
-    'T-202': {'time': '10:20 AM', 'objects': base(), 'changes': [],
-              'description': 'Training classroom at 10:20. No confirmed changes.'},
+              'description': 'Training classroom at 10:10. This capture has not been analyzed for changes yet, so it has no people count either.'},
+    'T-202': {'time': '10:20 AM', 'objects': base(right_chair=False), 'changes': [],
+              'description': 'Training classroom at 10:20. The right desk has no chair. This is the first picture without it, so no change is recorded yet.'},
     'T-203': {'time': '10:30 AM',
-              'objects': base() + [person([86, 196, 170, 420], 'Sitting at the left desk'),
-                                   person([420, 196, 504, 420], 'Sitting at the right desk'),
-                                   person([264, 190, 346, 420], 'Standing in the middle of the room')],
-              'changes': [event('person_count_changed', 'PERSON COUNT CHANGED: 1 -> 3')],
-              'description': 'Training classroom at 10:30. Three people: one at each desk and one in the middle of the room.'},
-    'T-204': {'time': '10:40 AM', 'objects': base(right_chair=False), 'changes': [],
-              'description': 'Training classroom at 10:40. The right desk has no chair. No new change was recorded because the chair was already reported missing earlier.'},
+              'objects': base(right_chair=False) + [person([86, 196, 170, 420], 'Sitting at the left desk'),
+                                                    person([420, 196, 504, 420], 'Standing at the right desk'),
+                                                    person([264, 190, 346, 420], 'Standing in the middle of the room')],
+              'changes': [event('person_count_changed', 'PERSON COUNT CHANGED: 0 -> 3'),
+                          event('object_missing', 'CHAIR_2 MISSING FROM DESIGNATED LOCATION')],
+              'description': 'Training classroom at 10:30. Three people: one sitting at the left desk, one standing at the right desk, and one in the middle of the room. The right desk still has no chair.'},
+    'T-204': {'time': '10:40 AM',
+              'objects': base(right_chair=False) + [person([86, 196, 170, 420], 'Sitting at the left desk'),
+                                                    person([420, 196, 504, 420], 'Standing at the right desk'),
+                                                    person([264, 190, 346, 420], 'Standing in the middle of the room')],
+              'changes': [],
+              'description': 'Training classroom at 10:40. The same three people. The right desk has no chair, but no new change is recorded because it was already reported missing at 10:30.'},
     'T-205': {'time': '10:50 AM', 'objects': base(),
-              'changes': [event('object_returned', 'chair_2 RETURNED TO DESIGNATED LOCATION')],
-              'description': 'Training classroom at 10:50. The chair is back at the right desk.'},
+              'changes': [event('person_count_changed', 'PERSON COUNT CHANGED: 3 -> 0'),
+                          event('object_returned', 'chair_2 RETURNED TO DESIGNATED LOCATION')],
+              'description': 'Training classroom at 10:50. Everyone has left and the chair is back at the right desk.'},
     'T-206': {'time': '11:00 AM', 'objects': base() + [item('phone', 'right_phone', score=0.8, position='On the right desk, left of the monitor')],
-              'changes': [event('new_object', 'NEW OBJECT DETECTED: phone_2')],
+              'changes': [event('new_object', 'NEW OBJECT DETECTED: phone_1')],
               'description': 'Training classroom at 11:00. A phone is on the right desk.'},
-    # Final mission. Chair numbers in a picture are per picture, not tracker ids.
+
+    # Afternoon, 1:10-1:50 (final mission). Chair numbers in a picture are per
+    # picture, not tracker ids.
     'T-301': {'time': '1:10 PM', 'objects': base(), 'changes': [],
               'description': 'Training classroom at 1:10. Chairs at the left desk, the right desk, and in the middle of the room.'},
     'T-302': {'time': '1:20 PM', 'objects': base() + [person([264, 190, 346, 420], 'Standing in the middle of the room')],
@@ -152,6 +171,7 @@ def detection_by_label(capture_id, label):
 
 
 def summary(changes):
+    """The dashboard's own wording (app.js): no report, no changes, or a count."""
     if changes is None:
         return 'Not analyzed'
     if not changes:
@@ -159,18 +179,36 @@ def summary(changes):
     return f"{len(changes)} recorded {'change' if len(changes) == 1 else 'changes'} · inspect frame"
 
 
+def people(capture_id):
+    """The people count Jarvis saved for a capture, or None if it was not analyzed.
+
+    Like /api/occupancy, only analyzed captures produce a point on the graph.
+    """
+    capture = CAPTURES[capture_id]
+    if capture['changes'] is None:
+        return None
+    return sum(o['category'] == 'person' and o['detected'] for o in capture['objects'])
+
+
 def card(capture_id):
     capture = CAPTURES[capture_id]
     return {'id': capture_id, 'time': capture['time'], 'summary': summary(capture['changes']),
-            'has_changes': bool(capture['changes'])}
+            'has_changes': has_changes(capture_id), 'analyzed': capture['changes'] is not None}
 
 
-def public_capture(capture_id):
+def public_capture(capture_id, *, with_changes=True):
+    """Capture details for the browser.
+
+    Comparison activities ask what changed, so they omit the recorded events
+    (the answer) until the activity is complete.
+    """
     capture = CAPTURES[capture_id]
-    return {**card(capture_id), 'description': capture['description'],
-            'changes': None if capture['changes'] is None else [dict(c) for c in capture['changes']],
-            'detections': detections(capture_id), 'width': WIDTH, 'height': HEIGHT,
-            'training_fixture': True}
+    value = {'id': capture_id, 'time': capture['time'], 'description': capture['description'],
+             'detections': detections(capture_id), 'width': WIDTH, 'height': HEIGHT, 'training_fixture': True}
+    if with_changes:
+        value.update(card(capture_id))
+        value['changes'] = None if capture['changes'] is None else [dict(c) for c in capture['changes']]
+    return value
 
 
 def has_changes(capture_id):
@@ -221,8 +259,8 @@ def _draw(value):
     return ''
 
 
-def render_svg(capture_id, view='photo', highlight=None):
-    """Draw a labeled training scene. view is 'photo' or 'overlay'."""
+def render_svg(capture_id, view='original', highlight=None):
+    """Draw a labeled training scene. view is 'original' or 'overlay'."""
     capture = CAPTURES[capture_id]
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img">',
              f'<title>{escape(capture_id)} training capture, {escape(capture["time"])}</title>',
@@ -237,14 +275,23 @@ def render_svg(capture_id, view='photo', highlight=None):
     # Draw the furniture first so people stand in front of it.
     for value in sorted(capture['objects'], key=lambda v: v['category'] == 'person'):
         parts.append(_draw(value))
-    if view == 'overlay':
+    chosen = next((d for d in detections(capture_id) if d['id'] == highlight), None) if highlight is not None else None
+    if chosen:
+        # Like server.py highlight_detection(): the photo dimmed 63% toward black
+        # except the selected object, which gets a 10% warm tint, a thin contour,
+        # and its label. No other detections are drawn.
+        x1, y1, x2, y2 = chosen['box']
+        parts.append(f'<path d="M0 0H{WIDTH}V{HEIGHT}H0Z M{x1} {y1}V{y2}H{x2}V{y1}Z" fill="#000" fill-opacity="0.63" fill-rule="evenodd"/>')
+        parts.append(_rect(x1, y1, x2 - x1, y2 - y1, '#c7b48b', 0, ' fill-opacity="0.10" stroke="#ebd8ae" stroke-width="1"'))
+        parts.append(f'<text x="{x1 + 3}" y="{max(14, y1 - 5)}" font-family="Segoe UI, Arial, sans-serif" font-size="13" '
+                     f'fill="#ffefce" stroke="#000" stroke-width="3" paint-order="stroke">'
+                     f"{escape(chosen['category'] + ' ' + str(chosen['number']))}</text>")
+    elif view == 'overlay':
         for value in detections(capture_id):
             color = PALETTE[(CATEGORY_ORDER.index(value['category']) * 7 + value['number'] - 1) % len(PALETTE)]
             x1, y1, x2, y2 = value['box']
-            dim = highlight is not None and value['id'] != highlight
-            width = 3 if value['id'] == highlight else 1.5
             parts.append(_rect(x1, y1, x2 - x1, y2 - y1, color, 2,
-                               f' fill-opacity="{0.08 if dim else 0.22}" stroke="{color}" stroke-width="{width}"'))
+                               f' fill-opacity="0.22" stroke="{color}" stroke-width="1.5"'))
             label = f"{value['category']} {value['number']}"
             parts.append(f'<text x="{x1 + 3}" y="{max(14, y1 - 5)}" font-family="Segoe UI, Arial, sans-serif" font-size="13" '
                          f'fill="{color}" stroke="#000" stroke-width="3" paint-order="stroke">{escape(label)}</text>')

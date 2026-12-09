@@ -80,9 +80,12 @@ class CommandTests(unittest.TestCase):
         self.assertIn('nothing is playing', result['message'])
 
     def test_replies_are_labeled_as_simulated(self):
-        result = commands.check_step('play orbit lines', PLAY, playing=False)
-        self.assertTrue(result['reply'].startswith('[TRAINING SIMULATION]'))
-        self.assertIn('No audio was played', result['reply'])
+        for text, step, playing in [('play orbit lines', PLAY, False), ('stop the music', STOP, True),
+                                    ('play orbit', PLAY, False), ('jarvis stop', STOP, True)]:
+            with self.subTest(text=text):
+                self.assertTrue(commands.check_step(text, step, playing)['simulated'])
+        self.assertEqual(commands.check_step('play orbit lines', PLAY, playing=False)['reply'], 'Playing Orbit Lines by Glass Signal.')
+        self.assertEqual(commands.check_step('stop spotify', STOP, playing=True)['reply'], 'Music paused.')
 
     def test_overlong_and_hostile_input_is_only_text(self):
         self.assertFalse(commands.check_step('play ' + 'x' * 300, PLAY, playing=False)['passed'])

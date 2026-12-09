@@ -1,7 +1,8 @@
 'use strict';
-// Jarvis onboarding client. It renders lessons and sends answers, typed
-// commands, and sandbox actions to the server, which alone decides completion.
-// Learner text is only ever displayed with textContent and sent as JSON.
+// Jarvis training journey: a mission map, then one small hands-on activity at a
+// time. The server decides every completion; this page only sends clicks,
+// typed commands, sample-archive actions and answers. Learner text is shown
+// with textContent and sent as JSON, never executed.
 (() => {
   const $ = id => document.getElementById(id);
   const el = (tag, className, text) => {
@@ -10,549 +11,731 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const STAGE = {practice: 'Guided practice', challenge: 'Challenge'};
-  const STATUS = {completed: 'Completed', current: 'In progress', locked: 'Locked'};
-  const MARK = {completed: '✓', current: '•', locked: '–'};
+  const button = (className, text, onClick) => {
+    const node = el('button', className, text);
+    node.type = 'button';
+    if (onClick) node.addEventListener('click', onClick);
+    return node;
+  };
+  const B = 'jarvis-onboarding__';
+  // Labels, tones and icons are the dashboard's own (app.js TYPES).
   const CHANGE = {
-    new_object: {label: 'New object', tone: 'added', icon: '+'},
     object_missing: {label: 'Object missing', tone: 'missing', icon: '−'},
+    new_object: {label: 'New object', tone: 'added', icon: '+'},
     object_returned: {label: 'Object returned', tone: 'returned', icon: '↩'},
     person_count_changed: {label: 'People changed', tone: 'people', icon: '◉'},
   };
-  let data = null, shownMission = null;
+  const changeType = event => CHANGE[event] || {label: 'Observation', tone: 'added', icon: '·'};
+  // A change line exactly as the dashboard writes it: icon, then the message.
+  const changeLine = change => {
+    const type = changeType(change.event);
+    const line = el('p', `${B}event is-${type.tone}`, `${type.icon} ${change.message || type.label}`);
+    line.setAttribute('aria-label', `${type.label}: ${change.message || type.label}`);
+    return line;
+  };
+  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  let data = null;
 
+  class ApiError extends Error {}
   async function api(path, options = {}) {
     const response = await fetch(path, {
       cache: 'no-store', credentials: 'same-origin', ...options,
       headers: options.body ? {'Content-Type': 'application/json'} : undefined,
     });
-    if (response.status === 401) {
-      location.assign('/login');
-      throw Error('Your session ended. Sign in again.');
-    }
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Error(typeof body.detail === 'string' ? body.detail : 'Something went wrong. Try again.');
+    if (response.status === 403 && body.detail && !body.task_id) {
+      // The training cookie is missing: usually blocked cookies. Do not loop.
+      throw new ApiError('This browser didn’t keep its training record. Allow cookies for this site, then reload the page.');
+    }
+    if (!response.ok) throw new ApiError(typeof body.detail === 'string' ? body.detail : 'Something went wrong. Try again.');
     return body;
   }
   const post = (path, body) => api(path, {method: 'POST', body: JSON.stringify(body || {})});
+  const taskUrl = (task, part) => `/api/onboarding/tasks/${encodeURIComponent(task.id)}/${part}`;
+  const imageUrl = (id, view, highlight) => `/api/onboarding/fixtures/${encodeURIComponent(id)}.svg?view=${view}` +
+    (highlight === null || highlight === undefined ? '' : `&highlight=${highlight}`);
 
-  // ---------------------------------------------------------------- progress
-  function missionIndex(id) { return data.missions.findIndex(m => m.id === id); }
-  function renderProgress() {
+  async function refresh() { data = await api('/api/onboarding/missions'); }
+  const missionNumber = mission => data.missions.indexOf(mission) + 1;
+  const currentMission = () => data.missions.find(m => m.status === 'current');
+  const firstOpen = mission => Math.max(0, mission.tasks.findIndex(t => !t.completed));
+
+  // -------------------------------------------------------------------- map
+  const STATE_TEXT = {completed: 'Done', current: 'Up next', locked: 'Locked'};
+  function showMap(focusMission) {
+    $('activity-view').hidden = true;
+    $('map-view').hidden = false;
+    document.title = 'Jarvis3000 · Training';
     const p = data.progress;
-    $('learner-name').textContent = `Signed in as ${data.learner}`;
-    $('progress-text').textContent = `${p.completed_missions} of ${p.total_missions} missions completed`;
+    $('progress-text').textContent = `${p.completed_missions} of ${p.total_missions} missions complete`;
     $('progress-meter').max = p.total_missions;
     $('progress-meter').value = p.completed_missions;
-    $('unlock-text').textContent = p.unlocked
-      ? 'Jarvis is unlocked for your learner ID. You can still revisit any lesson.'
-      : `To unlock Jarvis, complete: ${p.remaining.join(', ')}.`;
-    $('enter-jarvis').hidden = !p.unlocked;
+    $('open-jarvis').hidden = !p.unlocked;
+    $('map-note').textContent = '';
+    const map = $('map');
+    map.replaceChildren();
+    for (const mission of data.missions) {
+      const number = missionNumber(mission);
+      const item = el('li', `${B}checkpoint is-${mission.status}`);
+      const node = button(`${B}checkpoint-button`);
+      node.dataset.mission = mission.id;
+      const marker = el('span', `${B}marker`, mission.status === 'completed' ? '✓' : String(number));
+      marker.setAttribute('aria-hidden', 'true');
+      const text = el('span', `${B}checkpoint-text`);
+      const started = mission.status === 'current' && mission.done ? `${mission.done} of ${mission.tasks.length} done` : STATE_TEXT[mission.status];
+      text.append(el('span', `${B}checkpoint-title`, mission.title), el('span', `${B}checkpoint-state`, started));
+      node.append(marker, text);
+      node.setAttribute('aria-label', `Mission ${number}: ${mission.title}. ${started}.`);
+      if (mission.status === 'current') node.setAttribute('aria-current', 'step');
+      if (mission.status === 'locked') node.setAttribute('aria-disabled', 'true');
+      node.addEventListener('click', () => {
+        if (mission.status === 'locked') {
+          $('map-note').textContent = `Locked. Finish ${currentMission().title} first.`;
+          return;
+        }
+        location.hash = `m/${mission.id}`;
+      });
+      item.append(node);
+      map.append(item);
+    }
+    renderNextUp();
+    $('record-note').textContent = `Progress is saved in this browser · record ${data.record}`;
     $('dev-reset').hidden = !data.dev_reset;
+    const target = focusMission && map.querySelector(`[data-mission="${CSS.escape(focusMission)}"]`);
+    if (target) target.focus({preventScroll: true});
   }
-  function renderNav() {
-    const list = $('mission-list');
-    list.replaceChildren();
-    data.missions.forEach((mission, index) => {
-      const item = el('li');
-      const button = el('button', `jarvis-onboarding__mission is-${mission.status}`);
-      button.type = 'button';
-      button.dataset.mission = mission.id;
-      if (mission.id === shownMission) button.setAttribute('aria-current', 'step');
-      const mark = el('span', 'jarvis-onboarding__mark', MARK[mission.status]);
-      mark.setAttribute('aria-hidden', 'true');
-      const text = el('span', 'jarvis-onboarding__mission-text');
-      text.append(el('span', 'jarvis-onboarding__mission-title', `${index + 1}. ${mission.title}`),
-                  el('span', 'jarvis-onboarding__mission-status', STATUS[mission.status]));
-      button.append(mark, text);
-      button.onclick = () => { location.hash = mission.id; };
-      item.append(button);
-      list.append(item);
-    });
-  }
-  async function refresh() {
-    data = await api('/api/onboarding/missions');
-    renderProgress();
-    renderNav();
-  }
-
-  // ------------------------------------------------------------------ lesson
-  function paragraphs(items) {
-    const box = el('div', 'jarvis-onboarding__prose');
-    for (const item of items) {
-      if (typeof item === 'string') box.append(el('p', '', item));
-      else if (Array.isArray(item.list)) {
-        const list = el('ul');
-        for (const entry of item.list) list.append(el('li', '', entry));
-        box.append(list);
-      }
-    }
-    return box;
-  }
-  function example(value) {
-    const section = el('section', 'jarvis-onboarding__example');
-    section.append(el('h3', '', value.title));
-    if (value.kind === 'terminal') {
-      const screen = el('div', 'jarvis-onboarding__terminal-screen');
-      screen.setAttribute('role', 'group');
-      screen.setAttribute('aria-label', 'Example terminal transcript');
-      for (const line of value.lines) {
-        if (line.input) screen.append(el('p', 'is-input', '> ' + line.input));
-        else screen.append(el('p', 'is-output', line.output));
-      }
-      section.append(screen);
-    } else {
-      const list = el('ol');
-      for (const line of value.lines) list.append(el('li', '', line));
-      section.append(list);
-    }
-    return section;
-  }
-  function renderLesson(focus) {
-    const lesson = $('lesson');
-    const index = missionIndex(shownMission);
-    const mission = data.missions[index];
-    lesson.replaceChildren();
-    const header = el('header', 'jarvis-onboarding__lesson-header');
-    header.append(el('p', 'eyebrow', `Mission ${index + 1} of ${data.missions.length}${mission.final ? ' · Final' : ''}`));
-    const title = el('h2', '', mission.title);
-    title.id = 'lesson-title';
-    header.append(title, el('p', `jarvis-onboarding__state is-${mission.status}`, `${MARK[mission.status]} ${STATUS[mission.status]}`));
-    lesson.append(header);
-    if (mission.status === 'locked') {
-      const before = data.missions.slice(0, index).filter(m => m.status !== 'completed').map(m => m.title);
-      const box = el('div', 'jarvis-onboarding__locked');
-      box.append(el('p', '', `This mission opens after you complete: ${before.join(', ')}.`));
-      const back = el('button', 'button', `Go to ${data.missions.find(m => m.status === 'current').title}`);
-      back.type = 'button';
-      back.onclick = () => { location.hash = data.missions.find(m => m.status === 'current').id; };
-      box.append(back);
-      lesson.append(box);
-    } else {
-      if (mission.final && data.progress.unlocked) lesson.append(completionBlock());
-      const objective = el('div', 'jarvis-onboarding__objective');
-      objective.append(el('h3', '', 'Objective'), el('p', '', mission.objective));
-      const learn = el('section', 'jarvis-onboarding__learn');
-      learn.append(el('h3', '', 'Learn'), paragraphs(mission.explanation));
-      lesson.append(objective, learn, example(mission.example));
-      for (const task of mission.tasks) lesson.append(renderTask(task));
-      const footer = el('footer', 'jarvis-onboarding__lesson-footer');
-      footer.id = 'lesson-footer';
-      lesson.append(footer);
-      renderFooter();
-    }
-    if (focus) lesson.focus({preventScroll: true});
-    if (focus) lesson.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-  }
-  function completionBlock() {
-    const block = el('section', 'jarvis-onboarding__complete');
-    block.setAttribute('aria-labelledby', 'complete-title');
-    const title = el('h3', '', 'Training complete');
-    title.id = 'complete-title';
-    const enter = el('a', 'button', 'Enter Jarvis');
-    enter.href = '/';
-    block.append(title, el('p', '', 'You completed all six missions. Jarvis is unlocked for your learner ID.'), enter);
-    return block;
-  }
-  function renderFooter() {
-    const footer = $('lesson-footer');
-    if (!footer) return;
-    const index = missionIndex(shownMission), mission = data.missions[index];
-    footer.replaceChildren();
-    if (mission.status !== 'completed') {
-      const left = mission.tasks.filter(t => !t.completed).length;
-      footer.append(el('p', 'jarvis-onboarding__muted', `${left} ${left === 1 ? 'task' : 'tasks'} left in this mission.`));
+  function renderNextUp() {
+    const box = $('next-up');
+    box.replaceChildren();
+    box.classList.toggle('is-complete', data.progress.unlocked);
+    if (data.progress.unlocked) {
+      const title = el('h2', '', 'Training complete');
+      title.id = 'next-title';
+      const enter = el('a', `button ${B}primary`, 'Enter Jarvis');
+      enter.href = '/';
+      box.append(el('p', 'eyebrow', 'All six missions'), title,
+                 el('p', `${B}next-summary`, 'Jarvis is unlocked in this browser. You can replay any mission from the map.'), enter);
       return;
     }
-    footer.append(el('p', 'jarvis-onboarding__done', '✓ Mission completed.'));
-    const next = data.missions[index + 1];
-    if (next) {
-      const button = el('button', 'button', `Next: ${next.title}`);
-      button.type = 'button';
-      button.onclick = () => { location.hash = next.id; };
-      footer.append(button);
-    } else if (data.progress.unlocked && !$('lesson').querySelector('.jarvis-onboarding__complete')) {
-      $('lesson').insertBefore(completionBlock(), $('lesson').children[1]);
-    }
+    const mission = currentMission();
+    const title = el('h2', '', mission.title);
+    title.id = 'next-title';
+    const label = data.progress.completed_tasks === 0 ? 'Start training' : 'Continue';
+    const go = button(`button ${B}primary`, label, () => { location.hash = `m/${mission.id}`; });
+    box.append(el('p', 'eyebrow', `Mission ${missionNumber(mission)} of ${data.missions.length}${mission.final ? ' · Final' : ''}`),
+               title, el('p', `${B}next-summary`, mission.summary),
+               el('p', `${B}next-meta`, `${mission.done} of ${mission.tasks.length} activities done`), go);
   }
 
-  // ------------------------------------------------------------------- tasks
-  function renderTask(task) {
-    const article = el('article', 'jarvis-onboarding__task');
-    article.id = 'task-' + task.id;
-    const head = el('div', 'jarvis-onboarding__task-head');
-    const title = el('h3', '', task.title);
-    title.id = `title-${task.id}`;
+  // --------------------------------------------------------------- activity
+  let view = null; // {mission, index, task, parts}
+  function showActivity(mission, index) {
+    const task = mission.tasks[index];
+    $('map-view').hidden = true;
+    const root = $('activity-view');
+    root.hidden = false;
+    root.replaceChildren();
+    document.title = `${task.title} · Jarvis3000 Training`;
+    view = {mission, index, task, parts: {}};
+
+    const head = el('div', `${B}activity-head`);
+    const back = button(`text-button ${B}back`, '← Mission map', () => { location.hash = 'map'; });
+    const where = el('p', 'eyebrow', `Mission ${missionNumber(mission)} · ${mission.title}`);
+    const steps = el('ol', `${B}steps`);
+    steps.setAttribute('aria-label', 'Activities in this mission');
+    head.append(back, where, steps);
+    view.parts.steps = steps;
+
+    const article = el('article', `${B}activity`);
+    const header = el('header', `${B}activity-header`);
+    const title = el('h2', '', task.title);
+    title.id = 'activity-title';
+    title.tabIndex = -1;
     article.setAttribute('aria-labelledby', title.id);
-    const badge = el('p', 'jarvis-onboarding__badge');
-    head.append(el('p', 'eyebrow', STAGE[task.stage]), title, badge);
-    article.append(head, el('p', 'jarvis-onboarding__prompt', task.prompt));
-    const feedback = el('p', 'jarvis-onboarding__feedback');
-    feedback.setAttribute('role', 'status');
-    feedback.hidden = true;
-    const body = el('div', 'jarvis-onboarding__task-body');
-    article.append(body);
-    if (task.kind === 'command') renderCommand(task, body, feedback);
-    if (task.kind === 'archive') renderArchiveTask(task, body);
-    if (task.kind === 'form' && task.capture) body.append(captureViewer(task.capture));
-    let form = null;
-    if (task.fields) {
-      form = el('form', 'jarvis-onboarding__questions');
-      form.noValidate = true;
-      for (const field of task.fields) form.append(fieldset(task, field));
-      body.append(form);
-    }
-    const actions = el('div', 'jarvis-onboarding__actions');
-    if (task.kind !== 'command') {
-      const check = el('button', 'button', task.kind === 'archive' ? 'Check my work' : 'Check answers');
-      check.type = 'button';
-      check.onclick = () => submitAnswers(task, article, form, feedback, check);
-      if (form) form.onsubmit = event => { event.preventDefault(); check.click(); };
-      actions.append(check);
-    }
-    const hint = el('button', 'text-button jarvis-onboarding__hint-button');
-    hint.type = 'button';
-    const hints = el('ol', 'jarvis-onboarding__hints');
+    const badge = el('p', `${B}done-badge`, '✓ Done');
+    view.parts.badge = badge;
+    header.append(title, badge, el('p', `${B}goal`, task.goal));
+    const instruction = el('p', `${B}instruction`);
+    instruction.append(el('span', `${B}instruction-label`, mission.final ? 'Your task' : 'Try it'), document.createTextNode(task.instruction));
+    const stage = el('div', `${B}stage ${B}stage--${task.kind}`);
+    const result = el('p', `${B}result`);
+    result.setAttribute('role', 'status');
+    result.hidden = true;
+    view.parts.result = result;
+    const actions = el('div', `${B}actions`);
+    view.parts.actions = actions;
+    const hints = el('ol', `${B}hints`);
     hints.setAttribute('aria-label', 'Hints');
-    actions.append(hint);
-    article.append(actions, hints, feedback);
-    const showHints = list => {
-      hints.replaceChildren(...list.map(text => el('li', '', text)));
-      hints.hidden = !list.length;
-      const more = list.length < task.hint_total;
-      hint.textContent = !more ? 'No more hints' : list.length ? `Show another hint (${list.length + 1} of ${task.hint_total})` : `Show a hint (1 of ${task.hint_total})`;
-      hint.setAttribute('aria-disabled', String(!more));
-    };
-    showHints(task.hints);
-    hint.onclick = async () => {
-      if (hint.getAttribute('aria-disabled') === 'true') return;
-      try { const result = await post(`/api/onboarding/tasks/${encodeURIComponent(task.id)}/hint`); showHints(result.hints); }
-      catch (error) { say(feedback, error.message, 'error'); }
-    };
-    setBadge(article, task.completed);
-    return article;
+    view.parts.hints = hints;
+    article.append(header, instruction, stage, result, actions, hints);
+    root.append(head, article);
+
+    ({pick: renderPick, command: renderCommand, archive: renderArchive, compare: renderCompare})[task.kind](task, stage);
+    renderChrome();
+    renderHints(task.hints);
+    if (task.completed) say('You’ve done this one. Try it again any time; your progress stays.', 'info');
+    title.focus({preventScroll: true});
+    window.scrollTo({top: 0, behavior: 'auto'});
   }
-  function setBadge(article, completed) {
-    const badge = article.querySelector('.jarvis-onboarding__badge');
-    badge.textContent = completed ? '✓ Completed' : 'Not completed yet';
-    badge.classList.toggle('is-completed', completed);
-    article.classList.toggle('is-completed', completed);
+
+  function say(text, tone) {
+    const result = view.parts.result;
+    result.textContent = text;
+    result.dataset.tone = tone || '';
+    result.hidden = !text;
   }
-  function say(node, text, tone) {
-    node.textContent = text;
-    node.hidden = !text;
-    node.dataset.tone = tone || '';
-  }
-  function fieldset(task, field) {
-    const set = el('fieldset', 'jarvis-onboarding__field');
-    set.dataset.field = field.id;
-    set.append(el('legend', '', field.label));
-    for (const option of field.options) {
-      const label = el('label', 'jarvis-onboarding__option');
-      const input = el('input');
-      input.type = 'radio';
-      input.name = `${task.id}:${field.id}`;
-      input.value = option.id;
-      label.append(input, el('span', '', option.label));
-      set.append(label);
+
+  function renderChrome() {
+    const {mission, index, task, parts} = view;
+    parts.steps.replaceChildren();
+    mission.tasks.forEach((item, i) => {
+      const li = el('li');
+      const dot = button(`${B}step${item.completed ? ' is-done' : ''}`, item.completed ? '✓' : String(i + 1),
+                         () => { location.hash = `m/${mission.id}/${i + 1}`; });
+      dot.setAttribute('aria-label', `Activity ${i + 1}: ${item.title}${item.completed ? ', done' : ''}`);
+      if (i === index) dot.setAttribute('aria-current', 'step');
+      li.append(dot);
+      parts.steps.append(li);
+    });
+    parts.badge.hidden = !task.completed;
+    // Actions: the activity's own check button (if any) stays first.
+    parts.actions.querySelectorAll('[data-nav]').forEach(node => node.remove());
+    const hint = parts.actions.querySelector(`.${B}hint-button`) || button(`text-button ${B}hint-button`, '', requestHint);
+    if (!hint.isConnected) parts.actions.append(hint);
+    if (!task.completed) return;
+    const next = mission.tasks[index + 1];
+    let nav;
+    if (next) nav = button(`button ${B}primary`, 'Next activity →', () => { location.hash = `m/${mission.id}/${index + 2}`; });
+    else if (data.progress.unlocked && mission.final) { nav = el('a', `button ${B}primary`, 'Enter Jarvis'); nav.href = '/'; }
+    else if (mission.status === 'completed') {
+      const following = data.missions[missionNumber(mission)];
+      nav = button(`button ${B}primary`, following && following.status !== 'locked' ? `Next mission: ${following.title} →` : 'Back to the map',
+                   () => { location.hash = following && following.status !== 'locked' ? `m/${following.id}` : 'map'; });
     }
-    const note = el('p', 'jarvis-onboarding__field-note');
-    note.id = `note-${task.id}-${field.id}`;
-    note.hidden = true;
-    set.setAttribute('aria-describedby', note.id);
-    set.append(note);
-    return set;
+    if (nav) { nav.dataset.nav = 'true'; parts.actions.append(nav); }
   }
-  function collect(form) {
-    const answers = {};
-    if (!form) return answers;
-    for (const set of form.querySelectorAll('fieldset[data-field]')) {
-      const checked = set.querySelector('input:checked');
-      if (checked) answers[set.dataset.field] = checked.value;
-    }
-    return answers;
+
+  function renderHints(list) {
+    const {task, parts} = view;
+    parts.hints.replaceChildren(...list.map(text => el('li', '', text)));
+    parts.hints.hidden = !list.length;
+    const hint = parts.actions.querySelector(`.${B}hint-button`);
+    const more = list.length < task.hint_total;
+    hint.textContent = more ? (list.length ? 'Another hint' : 'Need a hint?') : 'No more hints';
+    hint.setAttribute('aria-disabled', String(!more));
   }
-  async function submitAnswers(task, article, form, feedback, button) {
-    // A busy flag, not `disabled`: disabling the focused button drops focus.
-    if (button.getAttribute('aria-busy') === 'true') return;
-    button.setAttribute('aria-busy', 'true');
-    try {
-      const result = await post(`/api/onboarding/tasks/${encodeURIComponent(task.id)}/attempt`, {answers: collect(form)});
-      for (const item of result.fields || []) {
-        const note = form?.querySelector(`#note-${CSS.escape(task.id)}-${CSS.escape(item.field)}`);
-        if (!note) continue;
-        const prefix = item.status === 'correct' ? '✓ Correct.' : item.status === 'missing' ? '! Not answered.' : '✗ Try again.';
-        note.textContent = item.status === 'correct' ? prefix : `${prefix} ${item.message}`;
-        note.dataset.tone = item.status === 'correct' ? 'success' : 'error';
-        note.hidden = false;
-      }
-      await afterAttempt(task, article, feedback, result);
-    } catch (error) {
-      say(feedback, error.message, 'error');
-    } finally {
-      button.removeAttribute('aria-busy');
-    }
+  async function requestHint(event) {
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+    try { renderHints((await post(taskUrl(view.task, 'hint'))).hints); }
+    catch (error) { say(error.message, 'error'); }
   }
-  async function afterAttempt(task, article, feedback, result) {
-    const good = result.status === 'completed' || result.status === 'in_progress';
-    say(feedback, (good ? '✓ ' : '✗ ') + result.message, good ? 'success' : 'error');
-    setBadge(article, result.task_completed);
+
+  // After every attempt: refresh progress, keep the activity on screen.
+  async function settle(result) {
     const wasUnlocked = data.progress.unlocked;
+    const {mission, index} = view;
     await refresh();
-    renderFooter();
-    if (!wasUnlocked && data.progress.unlocked) {
-      say(feedback, '✓ ' + result.message + ' Training complete: Jarvis is unlocked. Use Enter Jarvis when you are ready.', 'success');
+    view.mission = data.missions.find(m => m.id === mission.id);
+    view.task = view.mission.tasks[index];
+    renderChrome();
+    if (result.status === 'completed') {
+      let text = result.message || 'Done.';
+      if (!wasUnlocked && data.progress.unlocked) text += ' Training complete: Jarvis is unlocked in this browser.';
+      else if (result.mission_completed && !view.mission.tasks[index + 1]) text += ' Mission complete.';
+      say(text, 'success');
+      view.parts.actions.querySelector('[data-nav]')?.focus({preventScroll: true});
     }
   }
 
-  // ----------------------------------------------------------------- command
-  function renderCommand(task, body, feedback) {
-    const terminal = el('div', 'jarvis-onboarding__terminal');
-    terminal.append(el('p', 'jarvis-onboarding__terminal-label', `Training song: “${task.song.title}” by ${task.song.artist} · simulated, no audio plays`));
-    const screen = el('div', 'jarvis-onboarding__terminal-screen');
-    screen.setAttribute('role', 'log');
-    screen.setAttribute('aria-live', 'off');
-    screen.setAttribute('aria-label', 'Simulated Jarvis transcript');
-    screen.tabIndex = 0;
-    screen.append(el('p', 'is-system', 'Training terminal. Type what you would say after “Hey Jarvis”. Nothing you type is run.'));
-    const steps = el('p', 'jarvis-onboarding__steps');
-    const setSteps = step => { steps.textContent = task.step_total > 1 ? `Step ${Math.min(step + 1, task.step_total)} of ${task.step_total}` + (step >= task.step_total ? ' · all steps done' : '') : ''; steps.hidden = task.step_total < 2; };
-    setSteps(task.step);
-    const line = el('form', 'jarvis-onboarding__terminal-line');
+  // One busy guard per control, without `disabled`, so focus is never lost.
+  async function busy(control, work) {
+    if (control.getAttribute('aria-busy') === 'true') return;
+    control.setAttribute('aria-busy', 'true');
+    try { await work(); } catch (error) { say(error.message, 'error'); } finally { control.removeAttribute('aria-busy'); }
+  }
+
+  // ------------------------------------------------------- questions (chips)
+  function questions(task, stage, beforeCheck) {
+    const form = el('form', `${B}questions`);
+    form.noValidate = true;
+    for (const field of task.fields) {
+      const set = el('fieldset', `${B}field`);
+      set.dataset.field = field.id;
+      set.append(el('legend', '', field.label));
+      const options = el('div', `${B}chips`);
+      for (const option of field.options) {
+        const label = el('label', `${B}chip`);
+        const input = el('input');
+        Object.assign(input, {type: 'radio', name: `${task.id}:${field.id}`, value: option.id});
+        input.addEventListener('change', () => set.querySelectorAll(`.${B}chip`).forEach(c => c.classList.remove('is-right', 'is-wrong')));
+        label.append(input, el('span', '', option.label));
+        options.append(label);
+      }
+      set.append(options);
+      form.append(set);
+    }
+    const check = el('button', `button ${B}primary`, 'Check');
+    check.type = 'submit';
+    view.parts.actions.prepend(check);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      busy(check, async () => {
+        const answers = {};
+        for (const set of form.querySelectorAll('fieldset[data-field]')) {
+          const chosen = set.querySelector('input:checked');
+          if (chosen) answers[set.dataset.field] = chosen.value;
+        }
+        const result = await post(taskUrl(task, 'attempt'), {answers});
+        markFields(form, result.fields || []);
+        const wrong = (result.fields || []).filter(f => f.status !== 'correct');
+        if (result.status === 'completed') {
+          if (beforeCheck) beforeCheck(result);
+        } else {
+          say(wrong.length === 1 && task.fields.length === 1 ? wrong[0].message : result.message, 'error');
+        }
+        await settle(result);
+      });
+    });
+    check.setAttribute('form', form.id = `form-${task.id}`);
+    stage.append(form);
+    return form;
+  }
+  function markFields(form, fields) {
+    for (const item of fields) {
+      const set = form.querySelector(`fieldset[data-field="${CSS.escape(item.field)}"]`);
+      const chosen = set?.querySelector('input:checked')?.closest(`.${B}chip`);
+      set?.querySelectorAll(`.${B}chip`).forEach(c => c.classList.remove('is-right', 'is-wrong'));
+      if (chosen) chosen.classList.add(item.status === 'correct' ? 'is-right' : 'is-wrong');
+    }
+  }
+
+  // -------------------------------------------------- Mission 1: dashboard
+  function renderPick(task, stage) {
+    const preview = el('div', `${B}preview`);
+    preview.setAttribute('role', 'group');
+    preview.setAttribute('aria-label', 'Sample Jarvis dashboard with invented data');
+    const top = el('div', `${B}preview-top`);
+    const nav = el('div', `${B}preview-nav`);
+    nav.setAttribute('role', 'group');
+    nav.setAttribute('aria-label', 'Sample dashboard sections');
+    const panels = {};
+    const choose = async (target, control) => busy(control, async () => {
+      const result = await post(taskUrl(task, 'attempt'), {target});
+      say(result.message, result.status === 'completed' ? 'success' : 'error');
+      await settle(result);
+    });
+    for (const [target, label, panel] of [['nav-overview', 'Overview', 'graph'], ['nav-health', 'Capture health', null],
+                                           ['nav-live', 'Live', 'live'], ['nav-archive', 'Archive', 'archive']]) {
+      const link = button(`${B}preview-link`, label, event => {
+        Object.values(panels).forEach(p => p.classList.toggle('is-highlighted', p === panels[panel]));
+        choose(target, event.currentTarget);
+      });
+      nav.append(link);
+    }
+    top.append(el('span', `${B}preview-brand`, 'JARVIS3000'), nav, el('span', `${B}tag`, 'Sample data'));
+
+    const grid = el('div', `${B}preview-grid`);
+    const captures = task.preview.captures;
+    const timeOf = id => captures.find(c => c.id === id)?.time || '';
+    // People graph, as app.js draws it: one bar per analyzed ten-minute photo.
+    // Selecting a bar opens its matching photo in the Capture archive, in Photo view.
+    const graph = el('section', `${B}preview-panel ${B}preview-graph`);
+    graph.append(el('h3', '', 'People in the room'), el('p', `${B}preview-note`, '10-minute photos · sample day'));
+    const bars = el('div', `${B}bars`);
+    bars.setAttribute('role', 'group');
+    bars.setAttribute('aria-label', 'People graph, one bar per analyzed photo');
+    const readout = el('p', `${B}preview-readout`, 'Select a bar to read its count and open its photo.');
+    for (const bar of task.preview.bars) {
+      if (bar.people === null) {
+        // No analysis, so no people count: the real graph leaves this slot blank.
+        const slot = el('span', `${B}bar ${B}bar--blank`);
+        slot.setAttribute('role', 'img');
+        slot.setAttribute('aria-label', `${bar.time}, no saved people count`);
+        slot.append(el('span', `${B}bar-fill`), el('span', `${B}bar-time`, bar.time));
+        bars.append(slot);
+        continue;
+      }
+      const control = button(`${B}bar ${B}bar--p${Math.min(bar.people, 4)}`);
+      control.setAttribute('aria-label', `${people(bar.people)} at ${bar.time}; open photo`);
+      control.setAttribute('aria-pressed', 'false');
+      control.append(el('span', `${B}bar-fill`), el('span', `${B}bar-time`, bar.time));
+      control.addEventListener('click', event => {
+        bars.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', String(b === control)));
+        readout.textContent = `${people(bar.people)} observed at ${timeOf(bar.capture)} · saved capture`;
+        openPhoto(bar.capture, 'Opened from the people graph');
+        choose(bar.id, event.currentTarget);
+      });
+      bars.append(control);
+    }
+    graph.append(bars, readout);
+    // Live view: a drawn sample, never the camera.
+    const live = el('section', `${B}preview-panel ${B}preview-live`);
+    live.append(el('h3', '', 'Live view'));
+    const screen = el('div', `${B}live-screen`);
+    const start = button(`button ${B}live-start`, 'Start live view', event => {
+      const image = el('img');
+      image.src = imageUrl('T-100', 'original');
+      image.alt = 'Simulated live view: a drawn sample of the classroom. No camera is used.';
+      screen.replaceChildren(image, el('span', `${B}tag ${B}tag--over`, 'Simulated · no camera'));
+      choose('live-start', event.currentTarget);
+    });
+    screen.append(start);
+    live.append(screen);
+    // Capture archive: the selected photo, then Daily captures, newest first.
+    const archive = el('section', `${B}preview-panel ${B}preview-archive`);
+    archive.append(el('h3', '', 'Capture archive'));
+    const opened = el('figure', `${B}preview-photo`);
+    const thumbs = el('div', `${B}thumbs`);
+    thumbs.setAttribute('role', 'group');
+    thumbs.setAttribute('aria-label', 'Daily captures, newest first');
+    function openPhoto(id, how) {
+      thumbs.querySelectorAll('[aria-pressed]').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.capture === id)));
+      const image = el('img');
+      image.src = imageUrl(id, 'original');
+      image.alt = `Sample capture at ${timeOf(id)}`;
+      opened.replaceChildren(image, el('figcaption', '', `${timeOf(id)} · Photo · ${how}`));
+      opened.hidden = false;
+      Object.values(panels).forEach(p => p.classList.toggle('is-highlighted', p === archive));
+    }
+    opened.hidden = true;
+    captures.forEach((capture, i) => {
+      const thumb = button(`${B}thumb`, '', event => {
+        openPhoto(capture.id, 'Selected in Daily captures');
+        choose('capture-' + capture.id, event.currentTarget);
+      });
+      thumb.dataset.capture = capture.id;
+      thumb.setAttribute('aria-pressed', 'false');
+      const image = el('img');
+      image.src = imageUrl(capture.id, 'original');
+      image.alt = '';
+      thumb.append(image, el('span', '', capture.time + (i === 0 ? ' · LATEST' : '')));
+      thumb.setAttribute('aria-label', `Inspect capture ${capture.time}`);
+      thumbs.append(thumb);
+    });
+    archive.append(opened, thumbs);
+    Object.assign(panels, {graph, live, archive});
+    grid.append(graph, live, archive);
+    preview.append(top, grid);
+    stage.append(preview);
+  }
+
+  // ------------------------------------------------------ Mission 2: music
+  function renderCommand(task, stage) {
+    const wrap = el('div', `${B}music`);
+    const console_ = el('div', `${B}console`);
+    const head = el('div', `${B}console-head`);
+    head.append(el('span', '', 'Jarvis console'), el('span', `${B}tag`, 'Simulated'));
+    const log = el('div', `${B}console-log`);
+    log.setAttribute('role', 'log');
+    log.setAttribute('aria-live', 'off'); // feedback is announced once, by the result line
+    log.setAttribute('aria-label', 'Console history');
+    log.tabIndex = 0;
+    log.append(el('p', `${B}console-note`, 'Type what you would say after “Hey Jarvis”. Nothing you type is run.'));
+    const line = el('form', `${B}console-line`);
     const id = `command-${task.id}`;
-    const label = el('label', '', 'Hey Jarvis ›');
+    const label = el('label', '', 'Hey Jarvis,');
     label.htmlFor = id;
     const input = el('input');
     Object.assign(input, {id, type: 'text', autocomplete: 'off', spellcheck: false, maxLength: 200});
     input.setAttribute('autocapitalize', 'none');
-    input.setAttribute('aria-describedby', `${id}-help`);
     const send = el('button', 'button', 'Send');
     send.type = 'submit';
     line.append(label, input, send);
-    const help = el('p', 'jarvis-onboarding__help', 'Press Enter to send. Capitalization and punctuation don’t matter.');
-    help.id = `${id}-help`;
-    terminal.append(screen, line, help, steps);
-    body.append(terminal);
-    line.onsubmit = async event => {
+    console_.append(head, log, line);
+
+    const player = el('aside', `${B}player`);
+    player.setAttribute('aria-label', 'Simulated music player');
+    const drawPlayer = (state, step) => {
+      const playing = state.state === 'playing';
+      player.classList.toggle('is-playing', playing);
+      player.replaceChildren();
+      const disc = el('span', `${B}player-disc`);
+      disc.setAttribute('aria-hidden', 'true');
+      const status = el('p', `${B}player-state`, playing ? '▶ Playing' : '■ Stopped');
+      const song = state.song || task.song;
+      const info = el('div', `${B}player-info`);
+      info.append(el('p', `${B}player-title`, song.title), el('p', `${B}player-artist`, song.artist));
+      const steps = el('ol', `${B}player-steps`);
+      steps.setAttribute('aria-label', 'Steps');
+      task.step_labels.forEach((text, i) => {
+        const done = i < step;
+        const item = el('li', done ? 'is-done' : '', `${done ? '✓' : '○'} ${text}`);
+        steps.append(item);
+      });
+      player.append(el('p', 'eyebrow', 'Spotify · simulated'), disc, status, info, steps, el('p', `${B}player-note`, 'No audio plays.'));
+    };
+    drawPlayer(task.player, task.step);
+    wrap.append(console_, player);
+    stage.append(wrap);
+
+    line.addEventListener('submit', event => {
       event.preventDefault();
       const command = input.value;
-      if (send.getAttribute('aria-busy') === 'true') return;
-      send.setAttribute('aria-busy', 'true');
-      try {
-        const result = await post(`/api/onboarding/tasks/${encodeURIComponent(task.id)}/attempt`, {command});
-        screen.append(el('p', 'is-input', '> ' + command));
-        if (result.reply) screen.append(el('p', 'is-output', result.reply));
-        const good = result.status === 'completed' || result.status === 'in_progress';
-        screen.append(el('p', good ? 'is-success' : 'is-error', (good ? '✓ ' : '✗ ') + result.message));
-        screen.scrollTop = screen.scrollHeight;
-        if (result.step !== null) { task.step = result.step; setSteps(result.step); }
-        if (good) input.value = '';
-        else input.select();
-        await afterAttempt(task, body.closest('article'), feedback, result);
-      } catch (error) {
-        say(feedback, error.message, 'error');
-      } finally {
-        send.removeAttribute('aria-busy');
-      }
-    };
+      busy(send, async () => {
+        const result = await post(taskUrl(task, 'attempt'), {command});
+        log.append(el('p', `${B}console-you`, '› ' + command));
+        if (result.reply) {
+          const reply = el('p', `${B}console-jarvis`);
+          reply.append(el('span', `${B}tag`, 'Simulated'), document.createTextNode(' ' + result.reply));
+          log.append(reply);
+        }
+        log.scrollTop = log.scrollHeight;
+        const good = result.status !== 'try_again';
+        say(result.message + (result.status === 'in_progress' ? ' Next step.' : ''), good ? 'success' : 'error');
+        if (good) input.value = ''; else input.select();
+        await settle(result);
+        drawPlayer(result.player, result.step >= task.step_total ? task.step_total : result.step);
+      });
+    });
   }
 
-  // ------------------------------------------------- captures and the archive
-  const imageUrl = (capture, view, highlight) => `/api/onboarding/fixtures/${encodeURIComponent(capture)}.svg?view=${view}` + (highlight === undefined || highlight === null ? '' : `&highlight=${highlight}`);
-  function changeList(changes) {
-    const box = el('div', 'jarvis-onboarding__changes');
-    box.append(el('h4', '', 'Changes in this capture'));
-    if (changes === null) box.append(el('p', 'jarvis-onboarding__muted', 'This capture has no recorded change analysis.'));
-    else if (!changes.length) box.append(el('p', 'jarvis-onboarding__muted', 'No confirmed changes recorded for this capture.'));
-    else for (const change of changes) {
-      const type = CHANGE[change.event] || {label: 'Observation', tone: 'added', icon: '·'};
-      box.append(el('span', 'change-line ' + type.tone, `${type.icon} ${type.label}: ${change.message}`));
+  // ------------------------------------------- Missions 3, 5, 6: the archive
+  function renderArchive(task, stage) {
+    const box = el('div', `${B}archive`);
+    box.append(el('p', `${B}muted`, 'Loading sample captures…'));
+    stage.append(box);
+    const form = task.fields ? questions(task, stage) : null;
+    if (!form) {
+      const check = button(`button quiet`, 'Check my work', event => busy(event.currentTarget, async () => {
+        const result = await post(taskUrl(task, 'attempt'), {});
+        say(result.message, result.status === 'completed' ? 'success' : 'error');
+        await settle(result);
+      }));
+      view.parts.actions.prepend(check);
     }
-    return box;
+    // Actions run one after another, in the order the learner made them, so a
+    // quick second click (open, then switch view) is never dropped.
+    let queue = Promise.resolve();
+    const act = action => { queue = queue.then(() => runAction(action)).catch(error => say(error.message, 'error')); return queue; };
+    const runAction = async action => {
+      const focus = document.activeElement?.dataset?.focus;
+      const state = await post(taskUrl(task, 'sandbox'), action);
+      drawArchive(task, box, state, act);
+      if (focus) box.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll: true});
+      if (state.status === 'completed') say(state.message || 'That’s it.', 'success');
+      else if (state.message) say(state.message, 'error');
+      else if (view.parts.result.dataset.tone === 'error') say('', '');
+      if (state.status === 'completed' || state.task_completed !== view.task.completed) await settle(state);
+    };
+    api(taskUrl(task, 'sandbox')).then(state => drawArchive(task, box, state, act))
+      .catch(error => box.replaceChildren(el('p', `${B}muted`, error.message)));
   }
-  function description(text) {
-    const details = el('details', 'jarvis-onboarding__description');
-    details.append(el('summary', '', 'Image description'), el('p', '', text));
-    return details;
-  }
-  function viewSwitch(current, onChange) {
+
+  function viewSwitch(current, onChange, labels) {
     const group = el('div', 'view-switch');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Image view');
-    for (const [value, label] of [['photo', 'Photo'], ['overlay', 'Detection overlay']]) {
-      const button = el('button', '', label);
-      button.type = 'button';
-      button.dataset.focus = 'view-' + value;
-      button.setAttribute('aria-pressed', String(current === value));
-      button.onclick = () => onChange(value);
-      group.append(button);
+    group.setAttribute('aria-label', labels.name);
+    for (const [value, text] of labels.options) {
+      const control = button('', text, () => onChange(value));
+      control.dataset.focus = 'view-' + value;
+      control.setAttribute('aria-pressed', String(current === value));
+      group.append(control);
     }
     return group;
   }
-  function captureViewer(captureId) {
-    // Read-only viewer for questions about one training capture.
-    const box = el('div', 'jarvis-onboarding__viewer');
-    let capture = null, view = 'photo';
-    const draw = () => {
-      box.replaceChildren();
-      if (!capture) { box.append(el('p', 'jarvis-onboarding__muted', 'Loading the training capture…')); return; }
-      const toolbar = el('div', 'jarvis-onboarding__toolbar');
-      toolbar.append(viewSwitch(view, value => { view = value; const key = document.activeElement?.dataset?.focus; draw(); box.querySelector(`[data-focus="${key}"]`)?.focus(); }));
-      const frame = el('div', 'jarvis-onboarding__frame');
-      const image = el('img');
-      image.src = imageUrl(capture.id, view);
-      image.alt = `Training capture ${capture.id} at ${capture.time}, ${view === 'overlay' ? 'detection overlay' : 'photo'}. ${capture.description}`;
-      image.width = capture.width;
-      image.height = capture.height;
-      frame.append(image);
-      const found = capture.detections.map(d => `${d.category} ${d.number}`).join(', ');
-      box.append(toolbar, frame, el('p', 'jarvis-onboarding__caption', `Training capture ${capture.id} · ${capture.time} · Detected: ${found || 'nothing'}`),
-                 description(capture.description), changeList(capture.changes));
-    };
-    draw();
-    api(`/api/onboarding/captures/${encodeURIComponent(captureId)}`).then(value => { capture = value; draw(); })
-      .catch(error => { box.replaceChildren(el('p', 'jarvis-onboarding__feedback', error.message)); });
+  // The dashboard's own labels (index.html): Photo / Detection overlay.
+  const IMAGE_VIEWS = {name: 'Image view', options: [['original', 'Photo'], ['overlay', 'Detection overlay']]};
+
+  // "Changes in this capture", with the dashboard's wording (app.js renderSelectedChanges).
+  function changeList(capture) {
+    const box = el('div', `${B}events`);
+    box.append(el('h3', '', 'Changes in this capture'));
+    if (capture.changes === null) box.append(el('p', `${B}event is-unknown`, 'This capture has no recorded change analysis.'));
+    else if (!capture.changes.length) box.append(el('p', `${B}event is-none`, 'No confirmed changes recorded for this capture.'));
+    else for (const change of capture.changes) box.append(changeLine(change));
     return box;
   }
-  function renderArchiveTask(task, body) {
-    const box = el('div', 'jarvis-onboarding__archive');
-    box.append(el('p', 'jarvis-onboarding__muted', 'Loading the training archive…'));
-    body.append(box);
-    const act = async (action) => {
-      const key = document.activeElement?.dataset?.focus;
-      try {
-        const state = await post(`/api/onboarding/tasks/${encodeURIComponent(task.id)}/sandbox`, action);
-        drawArchive(task, box, state, act);
-        if (key) box.querySelector(`[data-focus="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
-      } catch (error) {
-        const status = box.querySelector('.jarvis-onboarding__archive-status');
-        if (status) say(status, error.message, 'error');
-      }
-    };
-    api(`/api/onboarding/tasks/${encodeURIComponent(task.id)}/sandbox`).then(state => drawArchive(task, box, state, act))
-      .catch(error => { box.replaceChildren(el('p', 'jarvis-onboarding__feedback', error.message)); });
-  }
+
+  const score = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : '—';
+
   function drawArchive(task, box, state, act) {
     box.replaceChildren();
-    const viewer = el('div', 'jarvis-onboarding__archive-viewer');
     const capture = state.capture, selected = state.detection;
-    const toolbar = el('div', 'jarvis-onboarding__toolbar');
-    toolbar.append(viewSwitch(state.view, value => act({action: 'view', view: value})));
-    viewer.append(toolbar);
-    const frame = el('div', 'jarvis-onboarding__frame');
+    const events = state.tools.includes('events');
+    const position = state.captures.findIndex(card => card.id === capture?.id);
+
+    // Daily captures: newest first, the changes-only filter, and the count line.
+    const list = el('div', `${B}archive-list`);
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', 'Daily captures');
+    list.append(el('h3', `${B}list-title`, 'Daily captures'));
+    if (state.tools.includes('filter')) {
+      const filter = el('label', `${B}filter`);
+      const toggle = el('input');
+      toggle.type = 'checkbox';
+      toggle.checked = state.filter;
+      toggle.dataset.focus = 'filter';
+      toggle.addEventListener('change', () => act({action: 'filter', enabled: toggle.checked}));
+      filter.append(toggle, el('span', '', 'Captures with changes only'));
+      const hidden = state.total - state.shown;
+      list.append(filter, el('p', `${B}count`, `${state.shown} of ${state.total} captures on this day shown`));
+      if (hidden) list.append(el('p', `${B}count ${B}count--note`, `Training note: ${hidden} hidden by the filter, not deleted.`));
+    }
+    const cards = el('ul', `${B}captures`);
+    state.captures.forEach((card, i) => {
+      const li = el('li');
+      const control = button(`${B}capture`, '', () => act({action: 'open', capture: card.id}));
+      control.dataset.focus = 'capture-' + card.id;
+      control.setAttribute('aria-pressed', String(capture?.id === card.id));
+      control.setAttribute('aria-label', `Inspect capture ${card.time}`);
+      const thumb = el('img');
+      thumb.src = imageUrl(card.id, state.view);
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      const text = el('span', `${B}capture-text`);
+      text.append(el('strong', '', card.time));
+      if (i === 0 && !state.filter) text.append(el('small', `${B}latest`, 'LATEST'));
+      if (events) text.append(el('small', card.has_changes ? 'has-changes' : !card.analyzed ? 'is-unknown' : '', card.summary));
+      control.append(thumb, text);
+      li.append(control);
+      cards.append(li);
+    });
+    if (!state.captures.length) cards.append(el('li', `${B}muted`, 'No captures with recorded changes on this day.'));
+    list.append(cards);
+
+    // Viewer: Photo / Detection overlay, the picture, and ← / → between captures.
+    const viewer = el('div', `${B}viewer`);
+    const toolbar = el('div', `${B}toolbar`);
+    toolbar.append(viewSwitch(state.view, value => act({action: 'view', view: value}), IMAGE_VIEWS), el('span', `${B}tag`, 'Sample capture'));
+    const frame = el('div', `${B}frame`);
     if (capture) {
       const image = el('img');
-      const view = selected ? 'overlay' : state.view;
-      image.src = imageUrl(capture.id, view, selected ? selected.id : null);
-      image.alt = `Training capture ${capture.id} at ${capture.time}, ${selected ? 'inspecting ' + selected.category + ' ' + selected.number : view === 'overlay' ? 'detection overlay' : 'photo'}. ${capture.description}`;
+      const shown = selected ? 'overlay' : state.view;
+      image.src = imageUrl(capture.id, shown, selected ? selected.id : null);
+      image.alt = `Sample capture at ${capture.time}, ${selected ? `${selected.category} ${selected.number} highlighted` : shown === 'overlay' ? 'detection overlay' : 'photo'}. ${capture.description}`;
       image.width = capture.width;
       image.height = capture.height;
-      image.className = 'is-inspectable';
-      image.onclick = event => {
+      image.className = `${B}inspectable`;
+      image.addEventListener('click', event => {
         const rect = image.getBoundingClientRect();
         const x = Math.round((event.clientX - rect.left) * capture.width / rect.width);
         const y = Math.round((event.clientY - rect.top) * capture.height / rect.height);
         act({action: 'hit', x: Math.max(0, Math.min(capture.width, x)), y: Math.max(0, Math.min(capture.height, y))});
-      };
-      const label = el('span', 'frame-label', selected ? `INSPECTING ${selected.category.toUpperCase()} ${selected.number}` : state.view === 'overlay' ? 'DETECTION OVERLAY' : 'ORIGINAL FRAME');
-      frame.append(image, label);
+      });
+      // Frame labels as app.js writes them.
+      const label = selected ? `INSPECTING ${selected.category.toUpperCase()} ${selected.number}` : state.view === 'overlay' ? 'DETECTION OVERLAY' : 'ORIGINAL FRAME';
+      frame.append(image, el('span', `${B}frame-label`, label));
     } else {
-      const empty = el('div', 'empty-state');
-      empty.append(el('h3', '', 'No capture open'), el('p', '', 'Choose a training capture from Daily captures.'));
-      frame.append(empty);
+      frame.append(el('p', `${B}frame-empty`, 'No captures on this day. Choose another filter.'));
     }
-    viewer.append(frame);
-    viewer.append(el('p', 'jarvis-onboarding__caption', capture ? `Training capture ${capture.id} · ${capture.time}` : 'Training archive'));
-    if (capture) viewer.append(description(capture.description));
-    // Object inspector, like the dashboard's.
-    const inspector = el('section', 'jarvis-onboarding__inspector');
-    const head = el('div', 'jarvis-onboarding__inspector-head');
-    head.append(el('h4', '', 'Object inspector'));
-    if (selected) {
-      const clear = el('button', 'text-button', 'Clear selection ×');
-      clear.type = 'button';
-      clear.dataset.focus = 'clear';
-      clear.onclick = () => act({action: 'clear'});
-      head.append(clear);
-    }
-    inspector.append(head);
-    const status = el('p', 'jarvis-onboarding__archive-status');
-    status.setAttribute('role', 'status');
-    status.textContent = state.message || (!capture ? 'Choose a picture to inspect its objects.' : selected ? `Selected ${selected.category} ${selected.number} · ${selected.position} · Detection score ${(selected.score * 100).toFixed(1)}%` : `${capture.detections.length} detections. Choose an object below or click the picture.`);
-    inspector.append(status);
+    const footer = el('div', `${B}viewer-footer`);
+    const step = offset => {
+      const next = state.captures[position + offset];
+      if (next) act({action: 'open', capture: next.id});
+    };
+    const previous = button(`${B}frame-step`, '←', () => step(-1));
+    previous.setAttribute('aria-label', 'Previous capture');
+    previous.dataset.focus = 'previous';
+    previous.disabled = position <= 0;
+    const next = button(`${B}frame-step`, '→', () => step(1));
+    next.setAttribute('aria-label', 'Next capture');
+    next.dataset.focus = 'next';
+    next.disabled = position < 0 || position >= state.captures.length - 1;
+    const counter = el('span', `${B}frame-position`, `${String(position + 1).padStart(2, '0')} / ${String(state.captures.length).padStart(2, '0')}`);
+    footer.append(el('span', `${B}muted`, capture ? `Captured ${capture.time}` : 'No frame selected'), previous, counter, next);
+    viewer.append(toolbar, frame, footer);
+
+    // Object inspector, as on the dashboard: a list of this picture's detections.
     if (capture) {
-      const list = el('div', 'detection-list');
-      list.setAttribute('role', 'group');
-      list.setAttribute('aria-label', 'Detected objects in the selected training capture');
-      for (const item of capture.detections) {
-        const button = el('button', 'detection-choice');
-        button.type = 'button';
-        button.dataset.focus = 'detection-' + item.id;
-        button.setAttribute('aria-pressed', String(selected?.id === item.id));
-        button.setAttribute('aria-label', `Inspect ${item.category} ${item.number}`);
-        button.append(el('span', '', `${item.category} ${item.number}`), el('small', '', (item.score * 100).toFixed(1) + '%'));
-        button.onclick = () => act({action: 'select', detection: item.id});
-        list.append(button);
+      const inspector = el('section', `${B}inspector`);
+      const head = el('div', `${B}inspector-head`);
+      head.append(el('h3', '', 'Object inspector'));
+      if (selected) {
+        const clear = button('text-button', 'Clear selection ×', () => act({action: 'clear'}));
+        clear.dataset.focus = 'clear';
+        head.append(clear);
       }
-      inspector.append(list);
+      inspector.append(head);
+      inspector.append(el('p', `${B}muted`, selected ? 'Selected mask highlighted; the rest of the picture is dimmed.'
+        : `${capture.detections.length} detections in the selected categories. Choose an object below or click the picture.`));
+      if (selected) {
+        const detail = el('p', `${B}selection`);
+        detail.append(el('strong', '', `${selected.category} ${selected.number}`), document.createTextNode(` · Detection score ${score(selected.score)} · ${capture.time}`));
+        inspector.append(detail);
+      }
+      const objects = el('div', `${B}objects`);
+      objects.setAttribute('role', 'group');
+      objects.setAttribute('aria-label', 'Detected objects in the selected picture');
+      for (const item of capture.detections) {
+        const chip = button(`${B}object`, '', () => act(selected?.id === item.id ? {action: 'clear'} : {action: 'select', detection: item.id}));
+        chip.append(el('span', '', `${item.category} ${item.number}`), el('small', '', score(item.score)));
+        chip.setAttribute('aria-label', `Inspect ${item.category} ${item.number}`);
+        chip.dataset.focus = 'object-' + item.id;
+        chip.setAttribute('aria-pressed', String(selected?.id === item.id));
+        objects.append(chip);
+      }
+      inspector.append(objects, el('p', `${B}footnote`, 'Numbers apply to this picture only. A detection score is a model estimate.'));
+      viewer.append(inspector);
+      if (events) viewer.append(changeList(capture));
     }
-    viewer.append(inspector);
-    if (capture) viewer.append(changeList(capture.changes));
-    // Daily captures with the changes-only filter.
-    const gallery = el('aside', 'jarvis-onboarding__gallery');
-    gallery.setAttribute('aria-label', 'Daily training captures');
-    gallery.append(el('h4', '', 'Daily captures'));
-    const filter = el('label', 'check-filter');
-    const box2 = el('input');
-    box2.type = 'checkbox';
-    box2.checked = state.filter;
-    box2.dataset.focus = 'filter';
-    box2.onchange = () => act({action: 'filter', enabled: box2.checked});
-    filter.append(box2, document.createTextNode('Captures with changes only'));
-    gallery.append(filter, el('p', 'panel-note', `${state.shown} of ${state.total} captures on this day shown`));
-    const list = el('div', 'capture-list');
-    for (const card of state.captures) {
-      const button = el('button', 'capture-card');
-      button.type = 'button';
-      button.dataset.focus = 'capture-' + card.id;
-      button.setAttribute('aria-pressed', String(capture?.id === card.id));
-      button.setAttribute('aria-label', `Open training capture ${card.time}, ${card.summary}`);
-      const thumb = el('img');
-      thumb.src = imageUrl(card.id, 'photo');
-      thumb.alt = '';
-      thumb.loading = 'lazy';
-      const info = el('span', 'capture-info');
-      info.append(el('strong', '', card.time), el('small', '', 'Training ' + card.id));
-      button.append(thumb, info, el('span', 'capture-summary' + (card.has_changes ? ' has-changes' : ''), card.summary));
-      button.onclick = () => act({action: 'open', capture: card.id});
-      list.append(button);
-    }
-    if (!state.captures.length) list.append(el('p', 'gallery-empty', 'No captures with recorded changes on this day.'));
-    gallery.append(list);
-    box.append(viewer, gallery);
+    box.append(list, viewer);
   }
 
-  // ------------------------------------------------------------------ routing
-  function chooseMission() {
-    const wanted = decodeURIComponent(location.hash.slice(1));
-    if (data.missions.some(m => m.id === wanted)) return wanted;
-    return (data.missions.find(m => m.status === 'current') || data.missions[data.missions.length - 1]).id;
+  // ----------------------------------------------------- Mission 4: compare
+  function renderCompare(task, stage) {
+    const wrap = el('div', `${B}compare`);
+    let side = 'after', mode = 'original';
+    const toolbar = el('div', `${B}toolbar`);
+    const frames = el('div', `${B}compare-frames`);
+    const draw = () => {
+      toolbar.replaceChildren();
+      const sides = {name: 'Capture', options: [['before', `Before · ${task.captures.before.time}`], ['after', `After · ${task.captures.after.time}`]]};
+      const switcher = viewSwitch(side, value => { side = value; draw(); toolbar.querySelector(`[data-focus="view-${value}"]`)?.focus(); }, sides);
+      switcher.classList.add(`${B}side-switch`);
+      // The same Photo / Detection overlay switch as the dashboard viewer.
+      const views = viewSwitch(mode, value => { mode = value; draw(); toolbar.querySelector(`[data-focus="view-${value}"]`)?.focus(); }, IMAGE_VIEWS);
+      toolbar.append(switcher, views, el('span', `${B}tag`, 'Sample captures'));
+      frames.dataset.side = side;
+      frames.replaceChildren();
+      for (const which of ['before', 'after']) {
+        const capture = task.captures[which];
+        const figure = el('figure', `${B}compare-frame is-${which}`);
+        const image = el('img');
+        image.src = imageUrl(capture.id, mode);
+        image.alt = `${which === 'before' ? 'Before' : 'After'}, sample capture at ${capture.time}${mode === 'overlay' ? ', detection overlay' : ''}. ${capture.description}`;
+        image.width = capture.width;
+        image.height = capture.height;
+        figure.append(image, el('figcaption', '', `${which === 'before' ? 'Before' : 'After'} · ${capture.time}`));
+        frames.append(figure);
+      }
+    };
+    draw();
+    wrap.append(toolbar, frames);
+    stage.append(wrap);
+    const revealBox = el('div', `${B}reveal`);
+    const showReveal = changes => {
+      revealBox.replaceChildren(el('h3', '', `Changes in the ${task.captures.after.time} capture`));
+      if (!changes.length) revealBox.append(el('p', `${B}event is-none`, 'No confirmed changes recorded for this capture.'));
+      for (const change of changes) revealBox.append(changeLine(change));
+      revealBox.hidden = false;
+    };
+    revealBox.hidden = true;
+    questions(task, stage, result => showReveal(result.reveal || []));
+    stage.append(revealBox);
+    if (task.reveal) showReveal(task.reveal);
   }
-  window.addEventListener('hashchange', () => {
+
+  // ---------------------------------------------------------------- routing
+  function route() {
     if (!data) return;
-    shownMission = chooseMission();
-    renderNav();
-    renderLesson(true);
+    const [kind, missionId, number] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const mission = kind === 'm' && data.missions.find(m => m.id === missionId);
+    if (mission && mission.status !== 'locked') {
+      const wanted = Number(number) - 1;
+      showActivity(mission, wanted >= 0 && wanted < mission.tasks.length ? wanted : firstOpen(mission));
+      return;
+    }
+    const previous = view?.mission?.id;
+    view = null;
+    showMap(previous);
+  }
+  window.addEventListener('hashchange', () => { refresh().then(route).catch(fail); });
+  function fail(error) {
+    $('loading').hidden = false;
+    $('loading').textContent = error.message;
+  }
+  $('dev-reset').addEventListener('click', () => {
+    post('/api/onboarding/reset').then(() => { location.hash = 'map'; return refresh(); }).then(() => showMap()).catch(fail);
   });
-  $('dev-reset').onclick = async () => {
-    try { await post('/api/onboarding/reset'); location.hash = ''; location.reload(); }
-    catch (error) { $('unlock-text').textContent = error.message; }
-  };
-  refresh().then(() => {
-    shownMission = chooseMission();
-    renderNav();
-    renderLesson(false);
-  }).catch(error => {
-    $('lesson').replaceChildren(el('p', 'jarvis-onboarding__feedback', error.message));
-  });
+  refresh().then(() => { $('loading').hidden = true; route(); }).catch(fail);
 })();

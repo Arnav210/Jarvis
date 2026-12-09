@@ -1,0 +1,1332 @@
+@import "materials/main.scss";
+
+// Jarvis training journey: mission map, then one activity at a time.
+//
+// Written to the OCS Sass guide so the same file can live at
+// _sass/open-coding/jarvis-onboarding.scss: every selector is nested beneath
+// .jarvis-onboarding, colors come only from the shared variables ($accent,
+// $text, $text-muted, $bg-1, $bg-2, $bg-3, $green, $red, $warn) and spacing
+// and radius from the shared scale. Transparent colors use rgba(), which Ruby
+// Sass compiles. Jarvis-Web compiles it through scss/onboarding.scss.
+
+$jo-line: mix($accent, $bg-2, 25%) !default;        // borders, the dashboard's --line
+$jo-tint: mix($accent, $bg-2, 14%) !default;        // active surfaces
+$jo-tint-strong: mix($accent, $bg-2, 26%) !default;
+$jo-success-tint: mix($green, $bg-2, 14%) !default;
+$jo-error-tint: mix($red, $bg-2, 14%) !default;
+$jo-mono: Consolas, "Liberation Mono", monospace !default;
+$jo-marker: 52px !default;
+$jo-narrow: 720px !default;
+$jo-small: 480px !default;
+
+.jarvis-onboarding {
+  color: $text;
+
+  :focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 3px;
+  }
+
+  .jarvis-onboarding__topbar-link {
+    margin-left: auto;
+  }
+
+  // The dashboard styles bare `main` as a two-column grid; training is one column.
+  .jarvis-onboarding__main {
+    display: block;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: $spacing-xl + $spacing-lg $spacing-lg $spacing-xl * 2;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  .jarvis-onboarding__loading,
+  .jarvis-onboarding__muted {
+    color: $text-muted;
+  }
+
+  .jarvis-onboarding__primary {
+    min-height: 44px;
+    padding: $spacing-xs $spacing-lg;
+    border-color: $accent;
+    background: $accent;
+    color: $bg-1;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      border-color: $text;
+      background: mix($accent, $text, 70%);
+    }
+  }
+
+  .jarvis-onboarding__tag {
+    display: inline-block;
+    padding: 2px $spacing-xxs;
+    border: 1px solid $jo-line;
+    border-radius: $radius-xxs;
+    color: $text-muted;
+    font: 10px/1.6 $jo-mono;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  // ------------------------------------------------------------- the map
+  .jarvis-onboarding__intro {
+    max-width: 560px;
+
+    h1 {
+      margin-bottom: $spacing-xs;
+    }
+  }
+
+  .jarvis-onboarding__lead {
+    color: $text-muted;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .jarvis-onboarding__progress {
+    display: flex;
+    align-items: center;
+    gap: $spacing-md;
+    max-width: 420px;
+    margin-top: $spacing-xl;
+    font-size: 13px;
+    color: $text-muted;
+
+    p {
+      white-space: nowrap;
+    }
+
+    progress {
+      flex: 1;
+      height: 6px;
+      border: 0;
+      border-radius: $radius-pill;
+      background: $jo-line;
+      accent-color: $accent;
+      overflow: hidden;
+
+      &::-webkit-progress-bar {
+        background: $jo-line;
+      }
+
+      &::-webkit-progress-value {
+        background: $accent;
+        border-radius: $radius-pill;
+      }
+
+      &::-moz-progress-bar {
+        background: $accent;
+        border-radius: $radius-pill;
+      }
+    }
+  }
+
+  .jarvis-onboarding__map {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin: $spacing-xl + $spacing-lg 0 $spacing-xs;
+    padding: 0;
+    list-style: none;
+  }
+
+  .jarvis-onboarding__checkpoint {
+    position: relative;
+    min-width: 0;
+
+    // The path between checkpoints; it lights up behind completed missions.
+    &::before {
+      content: "";
+      position: absolute;
+      top: $jo-marker * 0.5 + $spacing-xxs - 1px;
+      right: 50%;
+      left: -50%;
+      height: 2px;
+      background: $jo-line;
+    }
+
+    &:first-child::before {
+      display: none;
+    }
+
+    &.is-completed + .jarvis-onboarding__checkpoint::before {
+      background: $accent;
+    }
+  }
+
+  .jarvis-onboarding__checkpoint-button {
+    position: relative;
+    z-index: 1; // above the next checkpoint's path, which reaches back into this one
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: $spacing-sm;
+    width: 100%;
+    padding: $spacing-xxs $spacing-xxxs $spacing-sm;
+    border: 0;
+    border-radius: $radius-lg;
+    background: transparent;
+    text-align: center;
+
+    &:hover {
+      background: transparent;
+
+      .jarvis-onboarding__marker {
+        border-color: $accent;
+      }
+    }
+
+    &[aria-disabled="true"] {
+      cursor: not-allowed;
+
+      &:hover .jarvis-onboarding__marker {
+        border-color: $jo-line;
+      }
+    }
+  }
+
+  .jarvis-onboarding__marker {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: $jo-marker;
+    height: $jo-marker;
+    border: 2px solid $jo-line;
+    border-radius: 50%;
+    background: $bg-1;
+    color: $text-muted;
+    font: 600 18px/1 $jo-mono;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .jarvis-onboarding__checkpoint-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .jarvis-onboarding__checkpoint-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .jarvis-onboarding__checkpoint-state {
+    color: $text-muted;
+    font-size: 12px;
+  }
+
+  .is-completed .jarvis-onboarding__marker {
+    border-color: $accent;
+    background: $accent;
+    color: $bg-1;
+  }
+
+  .is-current .jarvis-onboarding__marker {
+    border-color: $accent;
+    background: $jo-tint-strong;
+    color: $text;
+    box-shadow: 0 0 0 6px rgba($accent, 0.12);
+  }
+
+  .is-current .jarvis-onboarding__checkpoint-state {
+    color: $accent;
+  }
+
+  .is-locked .jarvis-onboarding__checkpoint-title {
+    color: $text-muted;
+    font-weight: 500;
+  }
+
+  .jarvis-onboarding__map-note {
+    min-height: 1.5em;
+    color: $warn;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .jarvis-onboarding__next {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "eyebrow action" "title action" "summary action" "meta action";
+    column-gap: $spacing-xl;
+    align-items: center;
+    margin-top: $spacing-lg;
+    padding: $spacing-xl;
+    border: 1px solid $jo-line;
+    border-left: 3px solid $accent;
+    border-radius: $radius-lg;
+    background: $bg-2;
+
+    .eyebrow {
+      grid-area: eyebrow;
+      margin-bottom: $spacing-xxxs;
+    }
+
+    h2 {
+      grid-area: title;
+    }
+
+    .jarvis-onboarding__primary {
+      grid-area: action;
+    }
+
+    &.is-complete {
+      border-left-color: $green;
+    }
+  }
+
+  .jarvis-onboarding__next-summary {
+    grid-area: summary;
+    margin-top: $spacing-xxxs;
+    color: $text-muted;
+    line-height: 1.6;
+  }
+
+  .jarvis-onboarding__next-meta {
+    grid-area: meta;
+    margin-top: $spacing-xxs;
+    color: $text-muted;
+    font: 11px/1.6 $jo-mono;
+  }
+
+  .jarvis-onboarding__footnote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    margin-top: $spacing-xl;
+    color: $text-muted;
+    font-size: 12px;
+  }
+
+  // ------------------------------------------------------ activity frame
+  .jarvis-onboarding__activity-view {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  .jarvis-onboarding__activity-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xxs $spacing-lg;
+    margin-bottom: $spacing-lg;
+
+    .eyebrow {
+      margin: 0;
+    }
+  }
+
+  .jarvis-onboarding__back {
+    padding-left: 0;
+    font-size: 13px;
+  }
+
+  .jarvis-onboarding__steps {
+    display: flex;
+    gap: $spacing-xxxs;
+    margin: 0 0 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  .jarvis-onboarding__step {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: $text-muted;
+    font: 12px $jo-mono;
+
+    &.is-done {
+      border-color: $accent;
+      color: $accent;
+    }
+
+    &[aria-current="step"] {
+      border-color: $accent;
+      background: $accent;
+      color: $bg-1;
+    }
+  }
+
+  .jarvis-onboarding__activity {
+    padding: $spacing-xl;
+    border: 1px solid $jo-line;
+    border-radius: $radius-lg;
+    background: $bg-2;
+  }
+
+  .jarvis-onboarding__activity-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $spacing-xxxs $spacing-sm;
+
+    h2:focus {
+      outline: none;
+    }
+  }
+
+  .jarvis-onboarding__done-badge {
+    color: $green;
+    font-size: 12px;
+  }
+
+  .jarvis-onboarding__goal {
+    flex-basis: 100%;
+    color: $text-muted;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .jarvis-onboarding__instruction {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $spacing-xxs;
+    margin: $spacing-lg 0;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.55;
+  }
+
+  .jarvis-onboarding__instruction-label {
+    color: $accent;
+    font: 11px/1.5 $jo-mono;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+
+  .jarvis-onboarding__result {
+    margin-top: $spacing-lg;
+    padding: $spacing-sm $spacing-md;
+    border-left: 3px solid $jo-line;
+    border-radius: $radius-xxs;
+    background: $bg-1;
+    line-height: 1.6;
+
+    &[data-tone="success"] {
+      border-left-color: $green;
+      background: $jo-success-tint;
+    }
+
+    &[data-tone="error"] {
+      border-left-color: $red;
+      background: $jo-error-tint;
+    }
+  }
+
+  .jarvis-onboarding__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm;
+    margin-top: $spacing-lg;
+
+    [data-nav] {
+      margin-left: auto;
+    }
+  }
+
+  .jarvis-onboarding__hint-button[aria-disabled="true"] {
+    color: $text-muted;
+    cursor: default;
+  }
+
+  .jarvis-onboarding__hints {
+    margin: $spacing-sm 0 0;
+    padding: $spacing-sm $spacing-md $spacing-sm $spacing-xl;
+    border-radius: $radius-sm;
+    background: $bg-1;
+    color: $text-muted;
+    font-size: 14px;
+    line-height: 1.6;
+
+    li + li {
+      margin-top: $spacing-xxxs;
+    }
+  }
+
+  // -------------------------------------------------- shared controls
+  .jarvis-onboarding__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm;
+    margin-bottom: $spacing-sm;
+
+    .jarvis-onboarding__tag {
+      margin-left: auto;
+    }
+  }
+
+  .jarvis-onboarding__filter {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xxs;
+    min-height: 40px;
+    font-size: 13px;
+    cursor: pointer;
+
+    input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+    }
+  }
+
+  .jarvis-onboarding__questions {
+    margin-top: $spacing-lg;
+  }
+
+  .jarvis-onboarding__field {
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      margin-bottom: $spacing-xxs;
+      padding: 0;
+      font-weight: 600;
+    }
+
+    & + .jarvis-onboarding__field {
+      margin-top: $spacing-md;
+    }
+  }
+
+  .jarvis-onboarding__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xxs;
+  }
+
+  // A native radio button, visually a chip. The input stays focusable and
+  // readable by assistive technology; the span next to it carries the look.
+  .jarvis-onboarding__chip {
+    position: relative;
+    display: inline-flex;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: $spacing-xxs $spacing-md;
+      border: 1px solid $jo-line;
+      border-radius: $radius-pill;
+      background: $bg-3;
+      font-size: 14px;
+      line-height: 1.35;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    &:hover span {
+      border-color: $accent;
+    }
+
+    input:focus-visible + span {
+      outline: 2px solid $accent;
+      outline-offset: 2px;
+    }
+
+    input:checked + span {
+      border-color: $accent;
+      background: $jo-tint-strong;
+    }
+
+    &.is-right span {
+      border-color: $green;
+      background: $jo-success-tint;
+    }
+
+    &.is-wrong span {
+      border-color: $red;
+      background: $jo-error-tint;
+    }
+  }
+
+  .jarvis-onboarding__events,
+  .jarvis-onboarding__reveal {
+    margin-top: $spacing-md;
+
+    h3 {
+      margin-bottom: $spacing-xxs;
+      color: $text-muted;
+      font-size: 12px;
+      font-weight: 500;
+    }
+  }
+
+  .jarvis-onboarding__event {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xxs;
+    padding: $spacing-xxs $spacing-sm;
+    border-left: 3px solid $accent;
+    background: $bg-1;
+    font: 12px/1.6 $jo-mono;
+    overflow-wrap: anywhere;
+
+    & + .jarvis-onboarding__event {
+      margin-top: 4px;
+    }
+
+    strong {
+      font-family: inherit;
+    }
+
+    &.is-missing {
+      border-left-color: $red;
+    }
+
+    &.is-returned {
+      border-left-color: $green;
+    }
+
+    &.is-people {
+      border-left-color: $warn;
+    }
+
+    &.is-none,
+    &.is-unknown {
+      border-left-color: $jo-line;
+      color: $text-muted;
+    }
+  }
+
+  // ------------------------------------------- Mission 1: sample dashboard
+  .jarvis-onboarding__preview {
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-1;
+    overflow: hidden;
+  }
+
+  .jarvis-onboarding__preview-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xxs $spacing-md;
+    padding: $spacing-sm $spacing-md;
+    border-bottom: 1px solid $jo-line;
+  }
+
+  .jarvis-onboarding__preview-brand {
+    font: 700 12px $jo-mono;
+    letter-spacing: 1.2px;
+  }
+
+  .jarvis-onboarding__preview-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .jarvis-onboarding__preview-link {
+    min-height: 36px;
+    padding: $spacing-xxxs $spacing-sm;
+    border-color: transparent;
+    background: transparent;
+    color: $text-muted;
+    font-size: 13px;
+
+    &:hover {
+      border-color: $jo-line;
+      color: $text;
+    }
+  }
+
+  .jarvis-onboarding__preview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: $spacing-sm;
+    padding: $spacing-sm;
+  }
+
+  .jarvis-onboarding__preview-panel {
+    min-width: 0;
+    padding: $spacing-md;
+    border: 1px solid $jo-line;
+    border-radius: $radius-sm;
+    background: $bg-2;
+    transition: border-color 0.15s ease;
+
+    h3 {
+      margin-bottom: $spacing-sm;
+      font-size: 13px;
+    }
+
+    &.is-highlighted {
+      border-color: $accent;
+    }
+  }
+
+  .jarvis-onboarding__preview-graph {
+    grid-column: 1 / -1;
+  }
+
+  .jarvis-onboarding__bars {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: $spacing-xxxs;
+    align-items: end;
+    height: 150px;
+  }
+
+  .jarvis-onboarding__bar {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 4px;
+    height: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: $radius-xxs;
+    background: transparent;
+
+    &:hover {
+      background: rgba($accent, 0.06);
+
+      .jarvis-onboarding__bar-fill {
+        background: mix($accent, $bg-2, 70%);
+      }
+    }
+
+    &[aria-pressed="true"] .jarvis-onboarding__bar-fill {
+      background: $accent;
+    }
+  }
+
+  .jarvis-onboarding__bar-fill {
+    display: block;
+    min-height: 4px;
+    border-radius: $radius-xxs $radius-xxs 0 0;
+    background: mix($accent, $bg-2, 45%);
+    transition: background-color 0.15s ease;
+  }
+
+  .jarvis-onboarding__bar--p0 .jarvis-onboarding__bar-fill { height: 4px; }
+  .jarvis-onboarding__bar--p1 .jarvis-onboarding__bar-fill { height: 28%; }
+  .jarvis-onboarding__bar--p2 .jarvis-onboarding__bar-fill { height: 50%; }
+  .jarvis-onboarding__bar--p3 .jarvis-onboarding__bar-fill { height: 72%; }
+  .jarvis-onboarding__bar--p4 .jarvis-onboarding__bar-fill { height: 86%; }
+
+  // A photo with no people count: the real graph leaves the slot empty.
+  .jarvis-onboarding__bar--blank .jarvis-onboarding__bar-fill {
+    height: 4px;
+    border: 1px dashed $jo-line;
+    background: transparent;
+  }
+
+  .jarvis-onboarding__preview-note {
+    margin: 0 0 $spacing-xs;
+    color: $text-muted;
+    font: 11px $jo-mono;
+  }
+
+  .jarvis-onboarding__preview-photo {
+    margin: 0 0 $spacing-xs;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid $accent;
+      border-radius: $radius-xxs;
+    }
+
+    figcaption {
+      margin-top: 4px;
+      color: $text-muted;
+      font: 11px $jo-mono;
+    }
+  }
+
+  .jarvis-onboarding__bar-time {
+    color: $text-muted;
+    font: 10px $jo-mono;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .jarvis-onboarding__preview-readout {
+    margin-top: $spacing-sm;
+    color: $text-muted;
+    font-size: 13px;
+  }
+
+  .jarvis-onboarding__live-screen {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    border-radius: $radius-xs;
+    background: $bg-1;
+    overflow: hidden;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .jarvis-onboarding__tag--over {
+    position: absolute;
+    bottom: $spacing-xxs;
+    left: $spacing-xxs;
+    background: rgba($bg-1, 0.85);
+  }
+
+  .jarvis-onboarding__thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $spacing-xxs;
+  }
+
+  .jarvis-onboarding__thumb {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px;
+    font-size: 11px;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: $radius-xxs;
+    }
+
+    &[aria-pressed="true"] {
+      border-color: $accent;
+      background: $jo-tint;
+    }
+  }
+
+  // ------------------------------------------------- Mission 2: music
+  .jarvis-onboarding__music {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: $spacing-md;
+  }
+
+  .jarvis-onboarding__console {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-1;
+    overflow: hidden;
+  }
+
+  .jarvis-onboarding__console-head {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    padding: $spacing-xxs $spacing-md;
+    border-bottom: 1px solid $jo-line;
+    color: $text-muted;
+    font: 12px $jo-mono;
+  }
+
+  .jarvis-onboarding__console-log {
+    flex: 1;
+    min-height: 168px;
+    max-height: 260px;
+    padding: $spacing-sm $spacing-md;
+    font: 13px/1.7 $jo-mono;
+    overflow-y: auto;
+
+    p {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .jarvis-onboarding__console-note {
+    color: $text-muted;
+  }
+
+  .jarvis-onboarding__console-you {
+    margin-top: $spacing-xxs;
+    color: $text;
+  }
+
+  .jarvis-onboarding__console-jarvis {
+    color: $accent;
+
+    .jarvis-onboarding__tag {
+      padding: 0 4px;
+      font-size: 9px;
+    }
+  }
+
+  .jarvis-onboarding__console-line {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xxs;
+    padding: $spacing-xxs;
+    border-top: 1px solid $jo-line;
+
+    label {
+      padding-left: $spacing-xxxs;
+      color: $accent;
+      font: 13px $jo-mono;
+      white-space: nowrap;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      padding: $spacing-xxxs $spacing-xs;
+      border: 1px solid $jo-line;
+      background: $bg-2;
+      font: 14px $jo-mono;
+    }
+  }
+
+  .jarvis-onboarding__player {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xxs;
+    padding: $spacing-md;
+    border: 1px solid $jo-line;
+    border-radius: $radius-md;
+    background: $bg-1;
+
+    .eyebrow {
+      margin: 0;
+    }
+
+    &.is-playing {
+      border-color: $accent;
+
+      .jarvis-onboarding__player-state {
+        color: $accent;
+      }
+
+      .jarvis-onboarding__player-disc {
+        border-color: $accent;
+        background: $jo-tint-strong;
+      }
+    }
+  }
+
+  .jarvis-onboarding__player-disc {
+    width: 64px;
+    height: 64px;
+    margin: $spacing-xxxs 0;
+    border: 2px solid $jo-line;
+    border-radius: 50%;
+    background: $bg-2;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .jarvis-onboarding__player-state {
+    color: $text-muted;
+    font: 600 13px $jo-mono;
+  }
+
+  .jarvis-onboarding__player-title {
+    font-weight: 600;
+  }
+
+  .jarvis-onboarding__player-artist,
+  .jarvis-onboarding__player-note {
+    color: $text-muted;
+    font-size: 13px;
+  }
+
+  .jarvis-onboarding__player-steps {
+    margin: $spacing-xxs 0 0;
+    padding: 0;
+    color: $text-muted;
+    font-size: 13px;
+    list-style: none;
+
+    .is-done {
+      color: $green;
+    }
+  }
+
+  // ------------------------------------- Missions 3, 5 and 6: the archive
+  .jarvis-onboarding__archive {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: $spacing-md;
+  }
+
+  .jarvis-onboarding__archive-list {
+    min-width: 0;
+  }
+
+  .jarvis-onboarding__count {
+    margin-bottom: $spacing-xxs;
+    color: $text-muted;
+    font-size: 12px;
+  }
+
+  .jarvis-onboarding__captures {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xxxs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .jarvis-onboarding__capture {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    width: 100%;
+    padding: $spacing-xxxs;
+    border-color: transparent;
+    background: $bg-1;
+    text-align: left;
+
+    img {
+      flex: 0 0 auto;
+      width: 64px;
+      height: 48px;
+      border-radius: $radius-xxs;
+    }
+
+    &[aria-pressed="true"] {
+      border-color: $accent;
+      background: $jo-tint;
+    }
+  }
+
+  .jarvis-onboarding__capture-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    small {
+      color: $text-muted;
+      font-size: 11px;
+    }
+
+    .has-changes {
+      color: $accent;
+    }
+
+    .is-unknown {
+      color: $warn;
+    }
+  }
+
+  .jarvis-onboarding__viewer {
+    min-width: 0;
+  }
+
+  .jarvis-onboarding__frame {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    border: 1px solid $jo-line;
+    border-radius: $radius-sm;
+    background: $bg-1;
+    overflow: hidden;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  }
+
+  .jarvis-onboarding__inspectable {
+    cursor: crosshair;
+  }
+
+  .jarvis-onboarding__frame-label {
+    position: absolute;
+    bottom: $spacing-xs;
+    left: $spacing-xs;
+    padding: 4px $spacing-xxs;
+    border: 1px solid $jo-line;
+    border-radius: $radius-xxs;
+    background: rgba($bg-1, 0.88);
+    font: 11px $jo-mono;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .jarvis-onboarding__frame-empty {
+    color: $text-muted;
+  }
+
+  .jarvis-onboarding__objects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xxxs;
+    margin-top: $spacing-sm;
+  }
+
+  .jarvis-onboarding__object {
+    min-height: 36px;
+    padding: $spacing-xxxs $spacing-sm;
+    border-radius: $radius-pill;
+    font-size: 13px;
+
+    &[aria-pressed="true"] {
+      border-color: $accent;
+      background: $jo-tint-strong;
+      color: $text;
+    }
+  }
+
+  .jarvis-onboarding__selection {
+    margin-top: $spacing-xxs;
+    color: $text-muted;
+    font-size: 13px;
+
+    strong {
+      color: $text;
+    }
+  }
+
+  .jarvis-onboarding__list-title {
+    margin: 0 0 $spacing-xxs;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .jarvis-onboarding__count--note {
+    font-size: 11px;
+  }
+
+  .jarvis-onboarding__latest {
+    color: $accent;
+    font: 10px $jo-mono;
+    letter-spacing: 0.5px;
+  }
+
+  // Under the picture, like the dashboard: capture time, then ← 01 / 06 →.
+  .jarvis-onboarding__viewer-footer {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xxs;
+    margin-top: $spacing-xs;
+    font-size: 13px;
+
+    > :first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  .jarvis-onboarding__frame-step {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+
+  .jarvis-onboarding__frame-position {
+    color: $text-muted;
+    font: 12px $jo-mono;
+  }
+
+  .jarvis-onboarding__inspector {
+    margin-top: $spacing-md;
+    padding-top: $spacing-sm;
+    border-top: 1px solid $jo-line;
+  }
+
+  .jarvis-onboarding__inspector-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-xxs;
+    margin-bottom: $spacing-xxxs;
+
+    h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+  }
+
+  .jarvis-onboarding__object small {
+    margin-left: $spacing-xxxs;
+    color: $text-muted;
+    font: 11px $jo-mono;
+  }
+
+  // -------------------------------------------------- Mission 4: compare
+  .jarvis-onboarding__compare-frames {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: $spacing-sm;
+  }
+
+  .jarvis-onboarding__compare-frame {
+    min-width: 0;
+    margin: 0;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid $jo-line;
+      border-radius: $radius-sm;
+      background: $bg-1;
+    }
+
+    figcaption {
+      margin-top: $spacing-xxxs;
+      color: $text-muted;
+      font: 12px $jo-mono;
+    }
+  }
+
+  // Side by side on wide screens; one at a time with a toggle when narrow.
+  .jarvis-onboarding__side-switch {
+    display: none;
+  }
+
+  // ----------------------------------------------------------- narrow
+  @media (max-width: $jo-narrow) {
+    .jarvis-onboarding__main {
+      padding: $spacing-xl $spacing-md $spacing-xl * 2;
+    }
+
+    .jarvis-onboarding__map {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: $spacing-xl;
+    }
+
+    .jarvis-onboarding__checkpoint::before {
+      top: -50%;
+      right: auto;
+      bottom: 50%;
+      left: $spacing-xxxs + $jo-marker * 0.5 - 1px;
+      width: 2px;
+      height: auto;
+    }
+
+    .jarvis-onboarding__checkpoint-button {
+      flex-direction: row;
+      gap: $spacing-md;
+      padding: $spacing-xxxs;
+      text-align: left;
+    }
+
+    .jarvis-onboarding__next {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "eyebrow" "title" "summary" "meta" "action";
+      padding: $spacing-lg;
+
+      .jarvis-onboarding__primary {
+        justify-self: start;
+        margin-top: $spacing-md;
+      }
+    }
+
+    .jarvis-onboarding__activity {
+      padding: $spacing-lg $spacing-md;
+    }
+
+    .jarvis-onboarding__steps {
+      margin-left: 0;
+    }
+
+    .jarvis-onboarding__music,
+    .jarvis-onboarding__archive {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jarvis-onboarding__captures {
+      flex-direction: row;
+      overflow-x: auto;
+      padding-bottom: 4px;
+
+      li {
+        flex: 0 0 auto;
+      }
+    }
+
+    .jarvis-onboarding__capture {
+      width: auto;
+    }
+
+    .jarvis-onboarding__compare-frames {
+      grid-template-columns: minmax(0, 1fr);
+
+      &[data-side="before"] .is-after,
+      &[data-side="after"] .is-before {
+        display: none;
+      }
+    }
+
+    .jarvis-onboarding__side-switch {
+      display: flex;
+    }
+  }
+
+  @media (max-width: $jo-small) {
+    .jarvis-onboarding__preview-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jarvis-onboarding__bar-time {
+      font-size: 9px;
+    }
+
+    .jarvis-onboarding__bar:nth-child(even) .jarvis-onboarding__bar-time {
+      visibility: hidden;
+    }
+
+    .jarvis-onboarding__console-line label {
+      display: none;
+    }
+
+    .jarvis-onboarding__actions [data-nav] {
+      width: 100%;
+      margin-left: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important; scroll-behavior: auto !important;
+    }
+  }
+}

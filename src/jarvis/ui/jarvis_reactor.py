@@ -6,11 +6,21 @@ if __package__ in (None, ""):
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 
+from itertools import groupby
 import math
 import time
 
 TAU=math.tau
 SPEEDS=(.42,-.88,1.38)
+EYE_DARK_STYLE = 16
+EYE_IRIS_STYLE = 17
+_EYE_DARK_CELL = '⠀'
+_EYE_IRIS_PIXELS = {
+    (False, False): _EYE_DARK_CELL,
+    (True, False): '▀',
+    (False, True): '▄',
+    (True, True): '█',
+}
 
 def number(data,key,default=0):
     try:
@@ -76,19 +86,42 @@ def eye_sprite(angle):
         "    '-._________.-'    ",
     ]
     dx, dy = (0, 0) if angle is None else eye_offset(angle)
-    x = len(rows[0]) // 2 + round(6 * dx)
-    y = 3 + round(dy)
-    rows[y] = rows[y][:x-1] + '(●)' + rows[y][x+2:]
+    center_x = len(rows[0]) // 2 + 4.2 * dx
+    center_y = 2.75 + .63 * dy
+    # Use both halves of a terminal cell to keep the iris circular.
+    fill_spans = ((1, 8, 15), (2, 5, 18), (3, 3, 20), (4, 5, 18))
+    for y, left, right in fill_spans:
+        pixels = []
+        for x in range(left, right):
+            dx = (x - center_x) / 2
+            samples = tuple(
+                .38 <= math.hypot(dx, y + half - center_y) <= 1.24
+                for half in (-.25, .25)
+            )
+            pixels.append(_EYE_IRIS_PIXELS[samples])
+        rows[y] = rows[y][:left] + ''.join(pixels) + rows[y][right:]
     return rows
 
 
 def compact_eye(angle):
     if angle is None:
-        return '‹  ●  ›'
+        return '‹⠀⠀●⠀⠀›'
     dx, _ = eye_offset(angle)
     position = 2 + round(dx * 2)
     arrow = ('↓', '↙', '←', '↖', '↑', '↗', '→', '↘')[int((angle + 22.5) // 45) % 8]
-    return '‹' + ' ' * position + '●' + ' ' * (4 - position) + f'›  {arrow} {int(angle)}°'
+    return '‹' + _EYE_DARK_CELL * position + '●' + _EYE_DARK_CELL * (4 - position) + f'›  {arrow} {int(angle)}°'
+
+
+def eye_color_runs(text, base_style):
+    def style(char):
+        if char == _EYE_DARK_CELL:
+            return EYE_DARK_STYLE
+        if char in '▀▄█●':
+            return EYE_IRIS_STYLE
+        return base_style
+
+    for color, run in groupby(text, key=style):
+        yield ''.join(run).replace(_EYE_DARK_CELL, ' '), color
 
 
 def reactor_lines(data,now=None,large=True,state=None):

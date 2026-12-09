@@ -1,0 +1,16 @@
+[Unit]
+Description=Jarvis private vision dashboard
+Wants=jarvis-camera-feed.service
+After=network-online.target jarvis-camera-feed.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Jarvis
+Environment=MALLOC_ARENA_MAX=2
+ExecStart=%h/miniconda3/bin/python3.14 -m uvicorn server:app --app-dir %h/Jarvis/Jarvis-Web/backend --host 100.116.50.193 --port 8000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

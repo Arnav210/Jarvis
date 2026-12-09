@@ -1,4 +1,6 @@
 """Live view uses synthetic in-memory frames; no camera, microphone, or disk capture."""
+from io import BytesIO
+from PIL import Image
 import importlib.util
 from pathlib import Path
 import sys
@@ -27,19 +29,41 @@ class SyntheticFeed:
 
 
 class LiveViewTests(unittest.TestCase):
-    def test_stream_is_video_only_and_preserves_jpeg_bytes(self):
-        jpeg = b'\xff\xd8synthetic-video-frame\xff\xd9'
+    def test_stream_is_video_only_and_resizes_only_the_website_preview(self):
+        source = BytesIO()
+        Image.new('RGB', (2560, 1440), (40, 100, 160)).save(source, format='JPEG')
+        jpeg = source.getvalue()
         feed = SyntheticFeed([jpeg])
         with patch.object(server, 'FACE_BLUR_ENABLED', False), patch.object(server, 'urlopen', return_value=feed) as connect, patch.object(server.subprocess, 'Popen', side_effect=AssertionError('Do not start a camera or microphone')):
             with TestClient(server.app) as client:
                 response = client.get('/api/live/stream.mjpg?url=https://invalid.example')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(jpeg, response.content)
+        preview = response.content.split(b'\r\n\r\n', 1)[1].rsplit(b'\r\n', 1)[0]
+        with Image.open(BytesIO(preview)) as image:
+            self.assertEqual(image.size, (1280, 720))
+        self.assertNotEqual(jpeg, preview)
         self.assertIn('image/jpeg', response.text)
         self.assertNotIn('audio/', response.text)
         self.assertEqual(response.headers['cache-control'], 'private, no-store')
         self.assertEqual(response.headers['x-accel-buffering'], 'no')
         connect.assert_called_once_with('http://127.0.0.1:8766/stream.mjpg', timeout=8)
+        self.assertTrue(feed.closed)
+
+    def test_preview_preserves_aspect_ratio_and_does_not_upscale(self):
+        for size, expected in [((640, 360), (640, 360)), ((1080, 1920), (405, 720)), ((1920, 1080), (1280, 720))]:
+            with self.subTest(size=size):
+                source = BytesIO()
+                Image.new('RGB', size, (40, 100, 160)).save(source, format='JPEG')
+                original = source.getvalue()
+                preview = server.live_preview_jpeg(original)
+                with Image.open(BytesIO(preview)) as image:
+                    self.assertEqual(image.size, expected)
+                with Image.open(BytesIO(original)) as image:
+                    self.assertEqual(image.size, size)
+
+    def test_invalid_preview_stops_and_closes_source(self):
+        feed = SyntheticFeed([b'\xff\xd8invalid\xff\xd9'])
+        self.assertEqual(list(server.live_frames(feed, transform=server.live_preview_jpeg)), [])
         self.assertTrue(feed.closed)
 
     def test_unavailable_feed_returns_retryable_error(self):
@@ -69,19 +93,17 @@ class LiveViewTests(unittest.TestCase):
     def test_marker_boundaries_and_noise_do_not_corrupt_frames(self):
         first, second = b'\xff\xd8first\xff\xd9', b'\xff\xd8second\xff\xd9'
         feed = SyntheticFeed([b'headers\xff', b'\xd8first\xff', b'\xd9\r\n'+second])
-        ticks = iter([0, .3])
-        parts = list(server.live_frames(feed, now=lambda: next(ticks)))
+        parts = list(server.live_frames(feed))
         self.assertEqual(len(parts), 2)
         self.assertIn(first, parts[0]); self.assertIn(second, parts[1])
         self.assertTrue(feed.closed)
 
-    def test_preview_frame_rate_is_limited_without_reencoding(self):
+    def test_preview_forwards_every_source_frame_without_five_fps_limit(self):
         frames = [b'\xff\xd8'+str(i).encode()+b'\xff\xd9' for i in range(6)]
         feed = SyntheticFeed(frames)
-        ticks = iter([0, .01, .05, .2, .21, .4])
-        parts = list(server.live_frames(feed, now=lambda: next(ticks)))
-        self.assertEqual(len(parts), 3)
-        for part, frame in zip(parts, [frames[0], frames[3], frames[5]]):
+        parts = list(server.live_frames(feed))
+        self.assertEqual(len(parts), len(frames))
+        for part, frame in zip(parts, frames):
             self.assertIn(frame, part)
 
     def test_disconnect_closes_the_upstream_connection(self):

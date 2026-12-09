@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "timezone": "America/Los_Angeles",
+  "effective_from": "2026-10-28",
+  "enabled": true,
+  "weekdays": {
+    "0": [
+      [
+        "08:35",
+        "09:41",
+        "Period 1"
+      ],
+      [
+        "09:46",
+        "10:55",
+        "Period 2"
+      ],
+      [
+        "11:37",
+        "12:43",
+        "Period 3"
+      ],
+      [
+        "13:18",
+        "14:24",
+        "Period 4"
+      ],
+      [
+        "14:29",
+        "15:35",
+        "Period 5"
+      ]
+    ],
+    "1": [
+      [
+        "08:35",
+        "09:41",
+        "Period 1"
+      ],
+      [
+        "09:46",
+        "10:55",
+        "Period 2"
+      ],
+      [
+        "11:37",
+        "12:43",
+        "Period 3"
+      ],
+      [
+        "13:18",
+        "14:24",
+        "Period 4"
+      ],
+      [
+        "14:29",
+        "15:35",
+        "Period 5"
+      ]
+    ],
+    "2": [
+      [
+        "09:35",
+        "10:34",
+        "Period 1"
+      ],
+      [
+        "10:39",
+        "11:38",
+        "Period 2"
+      ],
+      [
+        "11:53",
+        "12:57",
+        "Period 3"
+      ],
+      [
+        "13:32",
+        "14:31",
+        "Period 4"
+      ],
+      [
+        "14:36",
+        "15:35",
+        "Period 5"
+      ]
+    ],
+    "3": [
+      [
+        "08:35",
+        "09:41",
+        "Period 1"
+      ],
+      [
+        "09:46",
+        "10:55",
+        "Period 2"
+      ],
+      [
+        "11:37",
+        "12:43",
+        "Period 3"
+      ],
+      [
+        "13:18",
+        "14:24",
+        "Period 4"
+      ],
+      [
+        "14:29",
+        "15:35",
+        "Period 5"
+      ]
+    ],
+    "4": [
+      [
+        "08:35",
+        "09:41",
+        "Period 1"
+      ],
+      [
+        "09:46",
+        "10:55",
+        "Period 2"
+      ],
+      [
+        "11:37",
+        "12:43",
+        "Period 3"
+      ],
+      [
+        "13:18",
+        "14:24",
+        "Period 4"
+      ],
+      [
+        "14:29",
+        "15:35",
+        "Period 5"
+      ]
+    ]
+  },
+  "date_overrides": {},
+  "rules": [
+    {
+      "id": "paper",
+      "label": "Paper",
+      "enabled": true,
+      "prompt": "loose sheets of paper",
+      "min_score": 0.6
+    },
+    {
+      "id": "notebook",
+      "label": "Notebook",
+      "enabled": true,
+      "prompt": "notebook",
+      "min_score": 0.6
+    },
+    {
+      "id": "garbage",
+      "label": "Garbage",
+      "enabled": true,
+      "prompt": "litter",
+      "min_score": 0.6
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""1080p JPEG transport checks using synthetic frames, never camera hardware."""
+"""1440p JPEG transport checks using synthetic frames, never camera hardware."""
 import importlib.util
 import io
 import os
@@ -21,7 +21,7 @@ class CameraJpegTests(unittest.TestCase):
     def setUpClass(cls):
         cls.jpeg = subprocess.check_output([
             FFMPEG, '-nostdin', '-hide_banner', '-loglevel', 'error',
-            '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=1',
+            '-f', 'lavfi', '-i', 'testsrc2=size=2560x1440:rate=1',
             '-frames:v', '1', '-c:v', 'mjpeg', '-threads', '1', '-q:v', '2',
             '-f', 'image2pipe', '-'], timeout=15)
 
@@ -37,7 +37,7 @@ class CameraJpegTests(unittest.TestCase):
         return dict(os.environ, JARVIS_HOME=str(root), XDG_RUNTIME_DIR=str(root),
                     PATH=str(tools)+':'+os.environ['PATH'])
 
-    def test_shared_capture_preserves_native_1080p_jpeg_bytes(self):
+    def test_shared_capture_preserves_native_1440p_jpeg_bytes(self):
         jpeg = self.jpeg
         body = (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
                 str(len(jpeg)).encode() + b'\r\n\r\n' + jpeg + b'\r\n') * 3 + b'--frame--\r\n'
@@ -86,7 +86,7 @@ class CameraJpegTests(unittest.TestCase):
         self.assertTrue(feed.finished)
         self.assertEqual(stopped, [True])
 
-    def test_direct_fallback_requests_native_1080p_without_reencoding(self):
+    def test_direct_fallback_requests_native_1440p_without_reencoding(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = self.environment(root)
@@ -99,7 +99,7 @@ class CameraJpegTests(unittest.TestCase):
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
             args = (root/'args').read_text().splitlines()
-            self.assertEqual(args[args.index('-video_size')+1], '1920x1080')
+            self.assertEqual(args[args.index('-video_size')+1], '2560x1440')
             self.assertEqual(args[args.index('-input_format')+1], 'mjpeg')
             self.assertEqual(args[args.index('-c:v')+1], 'copy')
             self.assertNotIn('-q:v', args)

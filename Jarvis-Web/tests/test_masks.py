@@ -20,6 +20,7 @@ class MaskTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        server.OBJECT_RULES_CONFIG = self.root / "object-rules.json"
         server.SAM3_SOURCE = self.root / "sam3_process.py"
         server.SAM3_SOURCE.write_text("raise RuntimeError('Do not execute SAM3')\nprompts=['person','phone','chair']\npalette=[(255,0,0),(0,255,0),(0,0,255)]\n")
         server.RUNS_DIR = self.root / "runs"
@@ -203,3 +204,40 @@ class InspectionTests(unittest.TestCase):
         data = server.get_detections('synthetic')['detections']
         self.assertEqual(len(data), 1)
         self.assertIsNone(data[0]['score'])
+
+
+class CategoryAliasTests(unittest.TestCase):
+    setUp = MaskTests.setUp
+    save_manifest = MaskTests.save_manifest
+    render = MaskTests.render
+
+    def test_descriptive_prompt_uses_mac_mini_category_and_filters(self):
+        description = 'small square silver computer with rounded corners'
+        self.manifest['prompts'] = [description, 'mac mini', 'phone']
+        self.manifest['detections'][0]['prompt'] = description
+        self.save_manifest()
+        server.SAM3_SOURCE.write_text('prompts='+repr([description, 'mac mini', 'phone'])+'\n')
+        original = (self.run / 'original.png').read_bytes()
+        saved_manifest = (self.run / 'manifest.json').read_bytes()
+        self.assertEqual(server.get_mask_categories()['categories'], ['mac mini', 'phone'])
+        self.assertEqual(server.manifest_categories(self.manifest), ['mac mini', 'phone'])
+        self.assertEqual(server.get_detections('synthetic')['detections'][0]['category'], 'mac mini')
+        self.assertEqual(server.category_label(description), 'Mac mini')
+        self.assertEqual(server.get_latest_runs()['runs'][0]['category_counts']['mac mini'], 1)
+        for category in ['mac mini', description]:
+            self.assertEqual(server.hit_detection('synthetic', 20, 40, [category])['selected_id'], 0)
+            self.assertEqual(self.render([category]).size, (100, 80))
+        self.assertEqual(original, (self.run / 'original.png').read_bytes())
+        self.assertEqual(saved_manifest, (self.run / 'manifest.json').read_bytes())
+
+    def test_old_and_new_names_merge_without_changing_detection_ids(self):
+        description = 'small square silver computer with rounded corners'
+        self.manifest['prompts'] = ['mac mini', description]
+        self.manifest['detections'][0]['prompt'] = 'mac mini'
+        self.manifest['detections'][1]['prompt'] = description
+        self.save_manifest()
+        self.assertEqual(server.manifest_categories(self.manifest), ['mac mini'])
+        data = server.get_detections('synthetic')
+        self.assertEqual([d['id'] for d in data['detections']], [0, 1])
+        self.assertEqual([d['category'] for d in data['detections']], ['mac mini', 'mac mini'])
+        self.assertEqual(server.get_latest_runs()['runs'][0]['category_counts']['mac mini'], 2)

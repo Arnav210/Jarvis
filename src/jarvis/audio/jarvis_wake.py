@@ -22,14 +22,13 @@ import tempfile
 import time
 import wave
 from collections import deque
-from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from jarvis.ui.jarvis_status import emit as status_emit, runtime as status_runtime, open_window as open_status_window, attention as status_attention
 
 from jarvis.audio.jarvis_mic_meter import MicMeter
 from jarvis.audio.jarvis_early_speaker import CommandSpeaker
-from jarvis.audio.jarvis_respeaker_led import VENDOR_DRIVER
+from jarvis.audio.jarvis_respeaker_direction import VoiceDirection
 from jarvis.audio.jarvis_manual_listen import manual_active
 
 import numpy as np
@@ -129,30 +128,12 @@ def read_frame(stream: object, deadline: float | None = None, reset_token: str |
     return bytes(data)
 
 
-def read_wake_direction() -> int | None:
-    """Read the ReSpeaker's wake-time angle only while its speech flag is set."""
-    python = PROJECT / ".venv-speaker/bin/python"
-    for _ in range(2):
-        try:
-            result = subprocess.run(
-                [python, VENDOR_DRIVER, "DOA_VALUE"],
-                capture_output=True, text=True, timeout=0.35, check=True,
-            )
-        except (OSError, subprocess.SubprocessError):
-            return None
-        match = re.search(r"^DOA_VALUE: \[(\d+), 1\]$", result.stdout, re.MULTILINE)
-        if match and 0 <= (angle := int(match[1])) < 360:
-            return angle
-        time.sleep(0.06)
-    return None
-
-
 def capture_command(
     stream: object,
     pre_roll: tuple[bytes, ...],
     speaker: CommandSpeaker | None = None,
     *,
-    direction_probe: Future[int | None] | None = None,
+    direction_tracker: VoiceDirection | None = None,
     start_timeout: float = COMMAND_START_TIMEOUT,
     require_speech: bool = False,
     label: str = "one-shot command",
@@ -195,7 +176,13 @@ def capture_command(
             frame = np.frombuffer(raw, dtype=np.int16)
             rms = float(np.sqrt(np.mean(frame.astype(np.float64) ** 2)))
             meter.feed(raw)
-            if rms >= COMMAND_RMS_THRESHOLD:
+            voiced = rms >= COMMAND_RMS_THRESHOLD
+            if voiced:
+                if require_speech and not speech_seen and direction_tracker is not None:
+                    status_emit(
+                        'listening', 'Follow-up speech detected.', result='running',
+                        wake_direction='pending',
+                    )
                 speech_seen = True
                 silent_frame_count = 0
                 voiced_frames += 1
@@ -207,11 +194,10 @@ def capture_command(
                 speech_frame_count += 1
             if speaker is not None:
                 speaker.poll()
-            if direction_probe is not None and direction_probe.done():
-                angle = direction_probe.result()
+            if direction_tracker is not None:
+                angle = direction_tracker.update(voiced)
                 if angle is not None:
                     status_emit(wake_direction=angle)
-                direction_probe = None
 
             if new_frame_count >= minimum_frames:
                 if speech_seen and silent_frame_count >= silence_frames_needed:
@@ -294,7 +280,7 @@ def is_end_session_phrase(text: str) -> bool:
     return bool(END_SESSION_PATTERN.search(normalize_transcript(text)))
 
 
-def capture_follow_up(speaker: CommandSpeaker) -> Path | None:
+def capture_follow_up(speaker: CommandSpeaker, direction: VoiceDirection) -> Path | None:
     global recorder
     recorder = start_recorder()
     if recorder.stdout is None:
@@ -307,6 +293,7 @@ def capture_follow_up(speaker: CommandSpeaker) -> Path | None:
             recorder.stdout,
             (),
             speaker,
+            direction_tracker=direction,
             start_timeout=FOLLOW_UP_WAIT_SECONDS,
             require_speech=True,
             label="follow-up",
@@ -399,27 +386,23 @@ def run_command_cycle(
     return outcome, transcript
 
 
-def run_conversation(
-    model: Model, pre_roll: tuple[bytes, ...], direction_probe: Future[int | None]
-) -> None:
+def run_conversation(model: Model, pre_roll: tuple[bytes, ...]) -> None:
     for turn in range(1, CONVERSATION_MAX_TURNS + 1):
         with closing(CommandSpeaker(PROJECT)) as speaker:
-            if turn == 1:
-                audio_path = capture_command(
-                    recorder.stdout, pre_roll, speaker, direction_probe=direction_probe
-                )
-            else:
-                audio_path = capture_follow_up(speaker)
+            with VoiceDirection(PROJECT, wake_detected=turn == 1) as direction:
+                if turn == 1:
+                    audio_path = capture_command(
+                        recorder.stdout, pre_roll, speaker, direction_tracker=direction
+                    )
+                else:
+                    audio_path = capture_follow_up(speaker, direction)
             if audio_path is None:
                 break
             if not running:
                 audio_path.unlink(missing_ok=True)
                 break
-            direction = None
-            if turn == 1:
-                angle = direction_probe.result() if direction_probe.done() else None
-                direction = 'pending' if angle is None else angle
-            outcome, transcript = run_command_cycle(audio_path, speaker, direction)
+            angle = 'pending' if direction.angle is None else direction.angle
+            outcome, transcript = run_command_cycle(audio_path, speaker, angle)
         if not running or outcome != "completed":
             break
         if is_end_session_phrase(transcript):
@@ -473,18 +456,16 @@ def main() -> int:
             score = max((float(value) for value in predictions.values()), default=0.0)
             if score >= THRESHOLD and not manual_active():
                 log(f"Hey Jarvis detected (confidence {score:.2f})")
-                with ThreadPoolExecutor(max_workers=1) as direction_worker:
-                    direction_probe = direction_worker.submit(read_wake_direction)
-                    status_emit(
-                        'listening', 'Wake phrase detected. Listening for one command.',
-                        result='running', started=str(time.time()), transcript='', reply='',
-                        speaker='Pending', attention='', wake_direction='pending',
-                    )
-                    try:
-                        open_status_window()
-                    except OSError:
-                        pass
-                    run_conversation(model, tuple(recent_audio), direction_probe)
+                status_emit(
+                    'listening', 'Wake phrase detected. Listening for one command.',
+                    result='running', started=str(time.time()), transcript='', reply='',
+                    speaker='Pending', attention='', wake_direction='pending',
+                )
+                try:
+                    open_status_window()
+                except OSError:
+                    pass
+                run_conversation(model, tuple(recent_audio))
                 break
 
         stop_recorder()

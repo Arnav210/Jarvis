@@ -176,3 +176,15 @@ __pycache__/
 # Mission board page; board data is cached privately in the user state directory.
 !/Jarvis-Web/frontend/board.html
 !/Jarvis-Web/frontend/board.js
+
+!/bin/sam3_queue.py
+
+!/tests/unit_sam3_queue.py
+
+!/systemd/user/jarvis-web.service
+
+# Scheduled classroom object rules and isolated tests.
+!/config/object-rules.json
+!/tests/unit_object_rules.py
+
+!/Jarvis-Web/tests/test_object_rules.py

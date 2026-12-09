@@ -73,10 +73,10 @@ def capture(process):
 if __name__ == '__main__':
     server = ThreadingHTTPServer(('127.0.0.1', 8766), Viewer)
     server.daemon_threads = True
-    # Keep the BRIO's native 1080p JPEG frames; avoid a second lossy encode.
+    # Keep the BRIO's native 1440p JPEG frames; avoid a second lossy encode.
     process = subprocess.Popen(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
                                 '-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', '30',
-                                '-video_size', '1920x1080', '-i', '/dev/video0',
+                                '-video_size', '2560x1440', '-i', '/dev/video0',
                                 '-an', '-c:v', 'copy',
                                 '-f', 'image2pipe', '-'], stdout=subprocess.PIPE)
 

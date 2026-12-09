@@ -58,7 +58,7 @@ Each complete picture is published atomically to `Footage/`. The existing
 saves the people count for the website's daily occupancy graph. Processing
 can take several minutes. Failed camera captures do not publish partial files. When the shared local
 camera feed is active, snapshots reuse it so the room stream can continue.
-Both the shared feed and direct-camera fallback request 1920x1080 MJPEG at 30 fps.
+Both the shared feed and direct-camera fallback request 2560x1440 MJPEG at 30 fps.
 JPEG frames are copied without re-encoding, preserving the camera output and
 avoiding an additional lossy compression step. Existing pictures stay unchanged.
 After changing feed settings, reload `jarvis-camera-feed.service` on a weekday;
@@ -205,6 +205,45 @@ The Live section starts only when a viewer chooses Start live view. It forwards
 video from the existing loopback feed through the same website origin, with no
 audio, disk recording, new listening port, or camera-service startup. Stop, tab
 hiding, page departure, and connection failure disconnect and clear the image.
-The preview forwards at most five native JPEG frames per second without changing
+The preview accepts all frames from the 30 fps camera feed and resizes them in memory to a maximum of 1280x720, using JPEG quality 60. It preserves aspect ratio and does not upscale smaller frames. This changes only the website preview, without changing
 the capture schedule or full-resolution saved photos. If face privacy is enabled,
 live viewing is withheld rather than bypassing that policy.
+
+
+## Image-analysis recovery queue
+
+`jarvis-sam3.service` runs `bin/run_sam.sh`, which starts the disk-backed queue in `bin/sam3_queue.py`. Complete manifests and their image/mask files are the completion ledger. The queue rescans every 15 seconds, recovers interrupted captures after restarts, retries failures with backoff, and processes one image at a time. Status and retry details are in `logs/sam3-queue/status.json`. New captures take priority over historical recovery. The worker loads SAM3 once and reuses the model; `sam3_process.py` also remains usable directly for one or more image paths. Per-image state is fresh, and released CPU allocations are returned between images.
+
+By default recovery starts on the date of the earliest current-format completed capture (currently 2026-09-25). Older archives and non-capture test filenames are excluded. The deployed `20-queue-recovery.conf` service drop-in sets `SAM3_QUEUE_SINCE=2026-10-26` at the user's request to recover only recent scheduled misses; older archives remain excluded. Set `SAM3_QUEUE_SINCE=YYYY-MM-DD` in the service environment to deliberately change the archive window. Historical backfill preserves the newest `Masks/latest` result and does not replay inventory alerts. Original captures and completed runs are retained.
+
+SAM3 and the depth service share `logs/sam3-queue/inference.lock` so their heavy inference stages do not overlap. Both use two CPU threads by default. SAM3 inference stays at its existing 1008 resolution; capture resolution is unchanged. Depth waits for the completed SAM3 manifest and uses the installed depth API through `model.inference([path])`. Successful depth runs have a `.depth-complete` marker to prevent repeat work after restarts.
+
+
+## Website and live-camera startup
+
+`jarvis-web.service` serves the dashboard on the existing private NetBird address, port 8000, using the verified Miniconda Python runtime. It requests the shared `jarvis-camera-feed.service`; both are enabled under the user default target, with user lingering already enabled so they start after a reboot without an interactive desktop login. Both restart on failure. The shared camera remains loopback-only on port 8766; website preview resolution and capture settings are unchanged. NetBird continues to enforce the existing PIN on the public service URL.
+
+Check with `systemctl --user status jarvis-web.service jarvis-camera-feed.service` and `systemctl --user is-enabled jarvis-web.service jarvis-camera-feed.service`. Reload unit changes with `systemctl --user daemon-reload`. Start or recover the website and shared camera with `systemctl --user restart jarvis-camera-feed.service jarvis-web.service`.
+
+
+## Scheduled classroom object checks
+
+`config/object-rules.json` holds the regular Monday/Tuesday/Thursday/Friday and late-start Wednesday class periods. All five periods are enabled. Windows include their start and exclude their end, in America/Los_Angeles time, including daylight-saving changes. Office hours, lunch, breaks, passing time, weekends, and times outside classes are inactive. `date_overrides` replaces the class-window list for a specific date; use an empty list for a holiday. Rules take effect on 2026-10-28 and do not reinterpret older captures.
+
+The SAM3 worker reads settings for each photograph and adds the loose-paper prompt only when its capture timestamp falls inside a class period. The six base categories remain unchanged. Each completed manifest records the exact active prompts and `scheduled_checks`, including period, local capture time, threshold, configuration digest, and result. Bad settings or a scheduled detector error mark the scheduled check unavailable while the base object checks continue. Changing the JSON settings does not require rewriting Python or restarting the model worker.
+
+Paper candidates at confidence 0.70 or above produce review flags in the capture archive. The dashboard distinguishes active checks, inactive periods, unavailable checks, and older photos without a recorded check. Flags are review candidates rather than proof of a violation. Paper is excluded from designated-object inventory tracking, so it does not generate missing/returned inventory events across lunch or office hours. The class schedule and current paper-check state are available at `/api/object-rules`; the normal photo schedule is unchanged.
+
+Validate schedules and the synthetic pipeline with `miniconda3/envs/sam3/bin/python tests/unit_object_rules.py` from the appropriate home-relative interpreter path, and validate dashboard integration with the dashboard test suite. Configuration changes affect subsequent processing; saved results retain their original rule snapshot.
+
+## Daily findings review
+
+Daily review / Room findings shows only paper and garbage detections, with saved pictures, daily summaries, date/category/status/search filters, sorting and pagination. Missing-object reports are excluded because object identities are not yet sufficiently specified. Existing inventory history is preserved separately.
+
+Choose up to 31 days. Counts are per capture, not distinct objects across time. Inactive or absent checks are Not checked. Garbage is listed as not configured until a garbage/trash/litter detector is configured; the table does not add prompts or reprocess footage. The read-only /api/daily-review endpoint warns about unreadable capture records.
+
+Validate with node Jarvis-Web/tests/test_daily_review.cjs and the dashboard Python unittest suite in the dashboard environment.
+
+### Garbage rule
+
+Garbage detection is enabled in config/object-rules.json with prompt litter, label Garbage, and a 0.60 alert threshold. It follows the same class-period schedule as paper, uses capture time in Pacific time, and stays out of designated-object inventory tracking. New captures save the check result and masks for Daily review. Existing captures without a saved garbage check remain Not checked. Backend category normalization maps litter to garbage for the table and overlays. A real SAM3 probe on the October 30 15:30 image completed with zero detections; positive litter accuracy remains unvalidated. Probe artifacts are private at output/garbage-detection-probe-20261101/.

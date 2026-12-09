@@ -12,7 +12,9 @@ import textwrap
 import time
 import unicodedata
 from jarvis.ui.jarvis_remarks import current_remark
-from jarvis.ui.jarvis_reactor import compact_eye, wake_angle, wake_eye_visible
+from jarvis.ui.jarvis_reactor import (
+    EYE_DARK_STYLE, EYE_IRIS_STYLE, compact_eye, eye_color_runs, wake_angle, wake_eye_visible,
+)
 from jarvis.audio.jarvis_mic_meter import meter_lines
 from jarvis.ui.jarvis_idle_drone import overlay as idle_drone_overlay
 from jarvis.ui.jarvis_halloween import active as halloween_active, frame as halloween_frame
@@ -254,10 +256,17 @@ def compose(data,music,w,h,activity,reactor,now=None,scroll=0,diagnostics=False)
         limit=min(w-col-1,limit if limit is not None else width)
         if limit<=0:return
         result.append((row,col,fit(text,limit),style,limit))
+    def put_eye(row, col, text, style, limit):
+        for fragment, color in eye_color_runs(text, style):
+            put(row, col, fragment, color, limit)
+            span = cells(fragment)
+            col += span
+            limit -= span
     put(0,origin,'J A R V I S  /  LIVE COMMAND CONSOLE',glow or 1,width)
     label,color=status_line(data,activity,now);put(2,origin,label,color,width)
-    if not side and wake_eye_visible(data, activity):
-        put(3,origin,compact_eye(wake_angle(data, activity)),1,width)
+    show_eye = wake_eye_visible(data, activity)
+    if not side and show_eye:
+        put_eye(3,origin,compact_eye(wake_angle(data, activity)),1,width)
     left_limit=h-2 if side else max(4,h-5)
     body=left_lines(data,max(8,left),activity,elapsed_seconds(data,now),scroll,diagnostics,now)
     if not side and h<30:
@@ -295,7 +304,10 @@ def compose(data,music,w,h,activity,reactor,now=None,scroll=0,diagnostics=False)
         for row,(line,style) in enumerate(art):
             if style==2:style=4 if activity=='listening' else 5 if activity=='standby' else 1
             if glow and line.strip():style=glow
-            put(row+4,col+offset,line,style,right-offset)
+            if show_eye:
+                put_eye(row+4,col+offset,line,style,right-offset)
+            else:
+                put(row+4,col+offset,line,style,right-offset)
         aside=current_remark(data,activity,now)
         if aside:
             text,style=aside
@@ -337,6 +349,9 @@ def draw_console(stdscr,status):
         rich=curses.COLORS>=256
         for number,value in [(1,curses.COLOR_CYAN),(2,curses.COLOR_YELLOW),(3,244 if rich else curses.COLOR_WHITE),(4,214 if rich else curses.COLOR_YELLOW),(5,30 if rich else curses.COLOR_CYAN),(6,130 if rich else curses.COLOR_YELLOW),(7,255 if rich else curses.COLOR_WHITE),(8,141 if rich else curses.COLOR_MAGENTA),(9,60 if rich else curses.COLOR_MAGENTA),(10,208 if rich else curses.COLOR_YELLOW),(11,120 if rich else curses.COLOR_GREEN),(12,203 if rich else curses.COLOR_RED),(13,221 if rich else curses.COLOR_YELLOW),(14,88 if rich else curses.COLOR_RED),(15,238 if rich else curses.COLOR_BLUE)]:
             curses.init_pair(number,value,-1)
+        if curses.COLOR_PAIRS > EYE_IRIS_STYLE:
+            curses.init_pair(EYE_DARK_STYLE, curses.COLOR_BLACK, curses.COLOR_BLACK)
+            curses.init_pair(EYE_IRIS_STYLE, 208 if rich else curses.COLOR_YELLOW, curses.COLOR_BLACK)
     monitor=MusicMonitor();scroll=0;previous=None;diagnostics=False
     manual=ManualListenController();reset=ResetController();notice='';notice_until=0
     viewer_idle_since=time.time()
@@ -358,7 +373,8 @@ def draw_console(stdscr,status):
             stdscr.erase()
             positioned,left=compose(data,monitor.data,w,h,activity,status.reactor_lines,scroll=scroll,diagnostics=diagnostics)
             for row,col,line,style,limit in positioned:
-                attr=(curses.color_pair(style) if color else 0)|(curses.A_BOLD if style in {1,2,4,7,8,10,11} else curses.A_DIM if (style==9 or (style in {5,6} and not rich)) or (style==3 and not color) else 0)
+                pair = curses.color_pair(style) if color and style < curses.COLOR_PAIRS else 0
+                attr=pair|(curses.A_BOLD if style in {1,2,4,7,8,10,11} else curses.A_DIM if (style==9 or (style in {5,6} and not rich)) or (style==3 and not color) else 0)
                 try:stdscr.addnstr(row,col,line,limit,attr)
                 except curses.error:pass
             message=manual.poll_message()

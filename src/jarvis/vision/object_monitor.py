@@ -9,6 +9,7 @@ if __package__ in (None, ""):
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from jarvis.vision.object_rules import inventory_detections
 
 
 # ============================================================
@@ -141,10 +142,7 @@ run_id = manifest["run_id"]
 image_width = manifest["image_size"]["width"]
 image_height = manifest["image_size"]["height"]
 
-raw_detections = manifest.get(
-    "detections",
-    []
-)
+raw_detections = inventory_detections(manifest)
 
 
 # ============================================================

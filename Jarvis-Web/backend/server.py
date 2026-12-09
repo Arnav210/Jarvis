@@ -39,6 +39,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 JARVIS_DIR = BASE_DIR.parent
+sys.path.insert(0, str(JARVIS_DIR / "src"))
+from jarvis.vision.object_rules import (configured_prompts as configured_rule_prompts,
+    evaluate_rules as evaluate_object_rules, load_config as load_object_rules)
+OBJECT_RULES_CONFIG = JARVIS_DIR / "config" / "object-rules.json"
 RUNS_DIR = JARVIS_DIR / "Masks" / "runs"
 MONITOR_DIR = JARVIS_DIR / "object_monitor" / "object_monitor"
 SAM3_SOURCE = JARVIS_DIR / "src" / "jarvis" / "vision" / "sam3_process.py"
@@ -96,8 +100,6 @@ def read_root():
 
 
 # Mission board: read-only GitHub project items, shared with the voice command.
-if str(JARVIS_DIR / "src") not in sys.path:
-    sys.path.insert(0, str(JARVIS_DIR / "src"))
 from jarvis.assistant.mission_board import BoardError, board as mission_board, page_payload, failure_message, settings as board_settings
 
 BOARD_CACHE_SECONDS = 60
@@ -124,11 +126,27 @@ LIVE_FEED_URL = 'http://127.0.0.1:8766/stream.mjpg'
 MAX_LIVE_FRAME_BYTES = 12 * 1024 * 1024
 
 
-def live_frames(upstream, now=None):
-    """Forward native JPEG frames at up to five fps without re-encoding."""
-    timer = now or clock_time.monotonic
+def live_preview_jpeg(data):
+    """Resize only the in-memory website preview; shared captures stay native."""
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.width * image.height > 16000000:
+                raise ValueError('Unexpected camera frame size')
+            # JPEG decoder downsampling avoids decoding full 1440p pixels first.
+            image.draft('RGB', (1280, 720))
+            image.thumbnail((1280, 720), Image.Resampling.BILINEAR)
+            if image.mode != 'RGB':
+                image = image.convert('RGB')
+            output = BytesIO()
+            image.save(output, format='JPEG', quality=60, subsampling=2)
+            return output.getvalue()
+    except OSError as error:
+        raise ValueError('Invalid live camera frame') from error
+
+
+def live_frames(upstream, transform=None):
+    """Forward source frames, optionally transforming the website preview only."""
     buffer = bytearray()
-    last_sent = None
     try:
         while chunk := upstream.read1(65536):
             buffer.extend(chunk)
@@ -148,10 +166,8 @@ def live_frames(upstream, now=None):
                     return
                 image = bytes(buffer[:end + 2])
                 del buffer[:end + 2]
-                timestamp = timer()
-                if last_sent is not None and timestamp - last_sent < .2:
-                    continue
-                last_sent = timestamp
+                if transform is not None:
+                    image = transform(image)
                 yield (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
                        str(len(image)).encode() + b'\r\n\r\n' + image + b'\r\n')
     except (OSError, ValueError):
@@ -176,7 +192,7 @@ def live_video():
         upstream.close()
         raise HTTPException(503, 'The camera feed is unavailable.',
                             headers={'Cache-Control': 'private, no-store'})
-    return StreamingResponse(live_frames(upstream),
+    return StreamingResponse(live_frames(upstream, transform=live_preview_jpeg),
                              media_type='multipart/x-mixed-replace; boundary=frame',
                              headers={'Cache-Control': 'private, no-store',
                                       'X-Accel-Buffering': 'no',
@@ -201,15 +217,34 @@ def sam3_settings():
         pass
     prompts = settings.get("prompts", [])
     prompts = list(dict.fromkeys(p for p in prompts if isinstance(p, str) and p)) if isinstance(prompts, (list, tuple)) else []
+    if prompts:
+        prompts = list(dict.fromkeys([*prompts, *configured_rule_prompts(OBJECT_RULES_CONFIG)]))
     palette = settings.get("palette", [])
     palette = [tuple(c) for c in palette if isinstance(c, (list, tuple)) and len(c) == 3 and all(isinstance(v, int) and 0 <= v <= 255 for v in c)] if isinstance(palette, (list, tuple)) else []
     return prompts, palette
 
 
+def canonical_category(prompt):
+    if prompt == "litter":
+        return "garbage"
+    if prompt == "loose sheets of paper":
+        return "paper"
+    if isinstance(prompt, str) and prompt.strip().casefold() in {
+        'mac mini', 'small square silver computer with rounded corners'
+    }:
+        return 'mac mini'
+    return prompt
+
+
+def category_label(prompt):
+    category = canonical_category(prompt)
+    return 'Mac mini' if category == 'mac mini' else category.replace('_', ' ')
+
+
 @app.get("/api/mask-categories")
 def get_mask_categories():
     prompts, _ = sam3_settings()
-    return {"categories": prompts, "source_available": bool(prompts)}
+    return {"categories": list(dict.fromkeys(canonical_category(p) for p in prompts)), "source_available": bool(prompts)}
 
 
 def inside_file(folder, relative):
@@ -233,7 +268,7 @@ def manifest_categories(manifest):
     prompts = manifest.get("prompts", [])
     prompts = prompts if isinstance(prompts, list) else []
     detected = [d.get("prompt") for d in manifest["detections"] if isinstance(d, dict)]
-    return list(dict.fromkeys(p for p in [*prompts, *detected] if isinstance(p, str) and p))
+    return list(dict.fromkeys(canonical_category(p) for p in [*prompts, *detected] if isinstance(p, str) and p))
 
 
 def draw_mask_contours(canvas, outlines, width=1):
@@ -257,9 +292,9 @@ def filtered_overlay(run_id: str, categories: list[str] | None = Query(None)):
     if manifest is None:
         raise HTTPException(409, "This capture has no individual mask manifest")
     prompts = manifest_categories(manifest)
-    requested = set(prompts if categories is None else (c for c in categories if c))
+    requested = set(prompts if categories is None else (canonical_category(c) for c in categories if c))
     configured, palette = sam3_settings()
-    if not requested.issubset(set(prompts) | set(configured)):
+    if not requested.issubset(set(prompts) | {canonical_category(p) for p in configured}):
         raise HTTPException(400, "Unknown mask category")
     original = inside_file(folder, manifest.get("saved_original"))
     if original is None:
@@ -269,12 +304,12 @@ def filtered_overlay(run_id: str, categories: list[str] | None = Query(None)):
             canvas = image.convert("RGB")
         annotations, outlines = [], []
         for detection in manifest["detections"]:
-            if not isinstance(detection, dict) or not isinstance(detection.get("prompt"), str) or detection["prompt"] not in requested:
+            if not isinstance(detection, dict) or not isinstance(detection.get("prompt"), str) or canonical_category(detection["prompt"]) not in requested:
                 continue
             mask_path = inside_file(folder, detection.get("raw_mask"))
             if mask_path is None:
                 raise HTTPException(409, "An individual mask is unavailable for this capture")
-            category_index = prompts.index(detection["prompt"])
+            category_index = prompts.index(canonical_category(detection["prompt"]))
             index = detection.get("index", 0)
             index = index if isinstance(index, int) else 0
             color = palette[(category_index * 7 + index) % len(palette)] if palette else (201, 237, 155)
@@ -287,7 +322,7 @@ def filtered_overlay(run_id: str, categories: list[str] | None = Query(None)):
             outlines.append((mask, color))
             box = mask.getbbox()
             if box is not None:
-                label = detection["prompt"]
+                label = category_label(detection["prompt"])
                 annotations.append((box, label, color))
         canvas = draw_mask_contours(canvas, outlines)
         draw = ImageDraw.Draw(canvas)
@@ -348,11 +383,12 @@ def get_latest_runs(day: str | None = None, limit: int = 46):
             continue
         captured_at = stamp.isoformat() if stamp else None
         categories = manifest_categories(manifest) if manifest else []
-        counts = {category: sum(1 for d in manifest["detections"] if isinstance(d, dict) and d.get("prompt") == category) for category in categories} if manifest else {}
+        counts = {category: sum(1 for d in manifest["detections"] if isinstance(d, dict) and canonical_category(d.get("prompt")) == category) for category in categories} if manifest else {}
         filterable = bool(manifest is not None and inside_file(folder, manifest.get("saved_original")) and all(isinstance(d, dict) and isinstance(d.get("prompt"), str) and inside_file(folder, d.get("raw_mask")) for d in manifest["detections"]))
         results.append({"folder": folder.name, "captured_at": captured_at,
                         "mask_categories": categories, "category_counts": counts,
                         "mask_filterable": filterable,
+                        "scheduled_checks": manifest.get("scheduled_checks", []) if manifest else [],
                         "change_log": change_log,
                         "original": f"/runs/{folder.name}/{original}?privacy={IMAGE_PRIVACY_VERSION}" if original else None,
                         "overlay": f"/runs/{folder.name}/{overlay}?privacy={IMAGE_PRIVACY_VERSION}" if overlay else None})
@@ -692,6 +728,16 @@ def build_capture_status(now, runtime, footage_dir, runs_dir):
             "missed_today": missed}
 
 
+@app.get("/api/object-rules")
+def get_object_rules():
+    checks = evaluate_object_rules(datetime.now(timezone.utc), path=OBJECT_RULES_CONFIG)
+    try:
+        schedule = load_object_rules(OBJECT_RULES_CONFIG)
+    except (OSError, ValueError, KeyError, TypeError):
+        schedule = None
+    return {"timezone": "America/Los_Angeles", "checks": checks, "schedule": schedule}
+
+
 @app.get("/api/capture-status")
 def get_capture_status():
     return build_capture_status(datetime.now(timezone.utc), capture_runtime(), JARVIS_DIR / "Footage", RUNS_DIR)
@@ -726,7 +772,7 @@ def inspection_capture(run_id):
         score = score if isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score) and 0 <= score <= 1 else None
         index = value.get('index', 0)
         index = index if isinstance(index, int) and not isinstance(index, bool) and index >= 0 else ordinal
-        detections.append({'id': ordinal, 'category': value['prompt'], 'number': index + 1,
+        detections.append({'id': ordinal, 'category': canonical_category(value['prompt']), 'number': index + 1,
                            'score': score, 'box': box,
                            'mask_available': inside_file(folder, value.get('raw_mask')) is not None})
     return folder, manifest, original, size, detections
@@ -757,8 +803,8 @@ def hit_detection(run_id: str, x: int, y: int, categories: list[str] | None = Qu
     folder, manifest, original, size, detections = inspection_capture(run_id)
     if not (0 <= x < size[0] and 0 <= y < size[1]):
         raise HTTPException(400, 'Choose a point inside the picture')
-    requested = set(manifest_categories(manifest) if categories is None else categories)
-    if not requested.issubset(set(manifest_categories(manifest)) | set(sam3_settings()[0]) | {''}):
+    requested = set(manifest_categories(manifest) if categories is None else (canonical_category(c) for c in categories))
+    if not requested.issubset(set(manifest_categories(manifest)) | {canonical_category(p) for p in sam3_settings()[0]} | {''}):
         raise HTTPException(400, 'Unknown mask category')
     hits = []
     for detection in detections:
@@ -786,7 +832,7 @@ def highlight_detection(run_id: str, detection_id: int):
         canvas = Image.composite(tinted, dimmed, mask)
         canvas = draw_mask_contours(canvas, [(mask, (235, 216, 174))], width=1)
         draw = ImageDraw.Draw(canvas)
-        label = f"{detection['category']} {detection['number']}"
+        label = f"{category_label(detection['category'])} {detection['number']}"
         box = mask.getbbox()
         if box is not None:
             draw.text((box[0] + 3, max(2, box[1] - 14)), label, fill=(255, 239, 206), stroke_width=2, stroke_fill=(0, 0, 0))
@@ -838,3 +884,11 @@ def measure_depth_gap(run_id: str, request: DepthGapRequest):
         'diagonal_fov_degrees': diagonal_fov,
         'estimate': True,
     }
+
+@app.get('/api/daily-review')
+def get_daily_review(start: str, end: str):
+    from daily_review import review_runs
+    try:
+        return review_runs(RUNS_DIR, start, end, canonical_category, room_timezone()[0])
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error

@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 
-SPEAKER_COLORS = {"Soni": 0xB947B6, "Xavier": 0x228B22}
+SPEAKER_COLORS = {"Arnav": 0xFFB450, "Soni": 0xB947B6, "Xavier": 0x228B22}
 SINGLE_COLOR_EFFECT = 3
 RING_EFFECT = 5
 RING_LED_COUNT = 12
@@ -24,6 +24,16 @@ VENDOR_DRIVER = (
     Path.home() / "reSpeaker_XVF3800_USB_4MIC_ARRAY/python_control/xvf_host.py"
 )
 LED_ERRORS = (ImportError, OSError, RuntimeError, ValueError)
+
+
+def open_respeaker():
+    spec = importlib.util.spec_from_file_location("xvf_host", VENDOR_DRIVER)
+    driver = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(driver)
+    device = driver.find()
+    if device is None:
+        raise RuntimeError("ReSpeaker XVF3800 not found")
+    return device
 
 
 def write_ring_frame(device, color, position):
@@ -62,12 +72,7 @@ def response_color(speaker):
         try:
             lock = cleanup.enter_context((runtime_dir / "jarvis-respeaker-led.lock").open("a"))
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            spec = importlib.util.spec_from_file_location("xvf_host", VENDOR_DRIVER)
-            driver = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(driver)
-            device = driver.find()
-            if device is None:
-                raise RuntimeError("ReSpeaker XVF3800 not found")
+            device = open_respeaker()
             cleanup.callback(device.close)
             device.TIMEOUT = 500
             with contextlib.redirect_stdout(io.StringIO()):

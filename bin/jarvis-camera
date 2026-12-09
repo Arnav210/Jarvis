@@ -33,7 +33,7 @@ fi
 if [[ -n "$stream_url" ]]; then
   input_args=(-f mpjpeg -i "$stream_url")
 else
-  input_args=(-f v4l2 -input_format mjpeg -framerate 30 -video_size 1920x1080 -i "$camera_device")
+  input_args=(-f v4l2 -input_format mjpeg -framerate 30 -video_size 2560x1440 -i "$camera_device")
 fi
 # Both sources provide JPEG frames; save the original bytes without re-encoding.
 timeout --kill-after=5s 35s ffmpeg -nostdin -hide_banner -loglevel error -y \

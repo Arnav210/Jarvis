@@ -25,7 +25,7 @@ let configuredMaskCategories = [], maskSourceAvailable = false;
 let excludedMaskCategories = new Set();
 try {const saved=JSON.parse(localStorage.getItem('jarvis-hidden-mask-categories')||'[]');if(Array.isArray(saved))excludedMaskCategories=new Set(saved.filter(value=>typeof value==='string'));} catch {}
 const selectedRun = () => currentRuns.find(run => run.folder === selectedFolder);
-const visibleRuns = () => changesOnly ? currentRuns.filter(r => Array.isArray(r.change_log?.changes) && r.change_log.changes.length) : currentRuns;
+const visibleRuns = () => changesOnly ? currentRuns.filter(r => (Array.isArray(r.change_log?.changes) && r.change_log.changes.length)||hasPaperFlag(r)) : currentRuns;
 const el = (tag, className, text) => {const node=document.createElement(tag); if(className)node.className=className; if(text!==undefined)node.textContent=text; return node;};
 function captureDate(run) {
   if (!run) return null;
@@ -40,6 +40,7 @@ function normalizeRun(run) {
   return {...run, original:safeImage(run.original),overlay:safeImage(run.overlay)};
 }
 function typeInfo(type) {return TYPES[type] || {label:'Observation',tone:'added',icon:'·'};}
+function categoryLabel(category) {return category==='mac mini'?'Mac mini':category.replaceAll('_',' ');}
 function maskCategories(run=selectedRun()) {return [...new Set([...configuredMaskCategories,...(Array.isArray(run?.mask_categories)?run.mask_categories:[])])];}
 function imageForRun(run, mode=viewMode) {
   if(!run)return null;
@@ -51,15 +52,36 @@ function imageForRun(run, mode=viewMode) {
   if(!categories.length || !run.mask_filterable)return run.original;
   return filteredMaskUrl(run,categories);
 }
-function filteredMaskUrl(run,categories) {const query=new URLSearchParams({privacy:'unblurred-v1',render:'category-labels-v2'});if(!categories.length)query.append('categories','');else for(const category of categories)query.append('categories',category);return `/api/overlay/${encodeURIComponent(run.folder)}?${query}`;}
+function filteredMaskUrl(run,categories) {const query=new URLSearchParams({privacy:'unblurred-v1',render:'category-labels-v3'});if(!categories.length)query.append('categories','');else for(const category of categories)query.append('categories',category);return `/api/overlay/${encodeURIComponent(run.folder)}?${query}`;}
 function saveMaskSelection() {try{localStorage.setItem('jarvis-hidden-mask-categories',JSON.stringify([...excludedMaskCategories]));}catch{}failedImage=null;viewMode='overlay';renderDisplay();renderGallery();}
+function hasPaperFlag(run) {return run?.scheduled_checks?.some(check=>check.id==='paper'&&check.status==='flagged')||false;}
+function paperCheckText(run) {
+  if(!run)return 'Choose a capture to see its paper check.';
+  const check=run.scheduled_checks?.find(value=>value.id==='paper');
+  if(!check)return 'No scheduled paper check was recorded for this capture.';
+  if(check.status==='unavailable')return 'Paper check unavailable. This capture was not checked.';
+  if(!check.active)return check.reason==='before_activation'?'This photo predates scheduled paper checks.':'Paper check inactive · outside class periods.';
+  if(check.status==='flagged')return `Paper check active · ${check.period} · ${check.detection_count} possible ${check.detection_count===1?'sheet':'sheets'} of paper. Review the detection overlay.`;
+  return `Paper check active · ${check.period} · Nothing flagged for review.`;
+}
+async function fetchObjectRules() {
+  const target=$('paper-rule-now');
+  try {
+    const response=await fetch('/api/object-rules',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error();
+    const data=await response.json(),check=data.checks?.find(value=>value.id==='paper');
+    target.textContent=!check||check.status==='unavailable'?'Paper schedule unavailable.':check.active?`Paper checks are enabled now · ${check.period} · Pacific time.`:'Paper checks are off outside class periods · Pacific time.';
+  } catch {target.textContent='Paper schedule unavailable. Retrying automatically.';}
+}
+
 function renderMaskControls(run) {
   const container=$('mask-category-list'), focusedCategory=document.activeElement?.dataset?.maskCategory;
   container.replaceChildren();const categories=maskCategories(run);
   for(const category of categories){
     const label=el('label','mask-category'), input=el('input');input.type='checkbox';input.value=category;input.dataset.maskCategory=category;input.checked=!excludedMaskCategories.has(category);
-    const name=el('span','',category.replaceAll('_',' '));
-    const count=el('small','',String(run?.category_counts?.[category]??0));count.setAttribute('aria-label',`${run?.category_counts?.[category]??0} masks in selected capture`);
+    const name=el('span','',categoryLabel(category));
+    const notChecked=category==='paper'&&!run?.scheduled_checks?.some(check=>check.id==='paper'&&check.active);
+    const count=el('small','',notChecked?'—':String(run?.category_counts?.[category]??0));count.setAttribute('aria-label',notChecked?'Paper was not checked in this capture':`${run?.category_counts?.[category]??0} masks in selected capture`);
     input.onchange=()=>{if(input.checked)excludedMaskCategories.delete(category);else excludedMaskCategories.add(category);saveMaskSelection();};label.append(input,name,count);container.append(label);
   }
   if(focusedCategory)Array.from(container.querySelectorAll('input')).find(input=>input.value===focusedCategory)?.focus({preventScroll:true});
@@ -151,7 +173,7 @@ function renderInspector() {
   $('object-click-hint').textContent=inspectionLoading?'Loading object inspection…':!run?'Choose a picture to inspect its objects.':!ready?'Object inspection unavailable for this picture.':!items.length?'No detections in the selected categories.':!items.some(value=>value.mask_available)?'The individual masks for these detections are unavailable.':'Click an object in the picture to inspect its mask.';
   $('clear-object').hidden=!item;$('object-detail').hidden=!item;
   if(item){
-    $('object-name').textContent=item.category.replaceAll('_',' ')+' '+item.number;
+    $('object-name').textContent=categoryLabel(item.category)+' '+item.number;
     $('object-score').textContent=Number.isFinite(item.score)?`Detection score ${(item.score*100).toFixed(1)}%`:'Detection score unavailable';
     $('object-capture-time').textContent=captureText(run);
   }
@@ -169,8 +191,8 @@ function renderInspector() {
   for(const value of items){
     const button=el('button','detection-choice'+(overlapIds.includes(value.id)?' at-click':''));button.type='button';button.dataset.detectionId=String(value.id);
     button.setAttribute('aria-pressed',String(value.id===selectedObjectId));button.disabled=!value.mask_available;
-    button.setAttribute('aria-label',`Inspect ${value.category} ${value.number}${value.mask_available?'':' · mask unavailable'}`);
-    button.append(el('span','',value.category.replaceAll('_',' ')+' '+value.number),el('small','',Number.isFinite(value.score)?(value.score*100).toFixed(1)+'%':'—'));
+    button.setAttribute('aria-label',`Inspect ${categoryLabel(value.category)} ${value.number}${value.mask_available?'':' · mask unavailable'}`);
+    button.append(el('span','',categoryLabel(value.category)+' '+value.number),el('small','',Number.isFinite(value.score)?(value.score*100).toFixed(1)+'%':'—'));
     button.onclick=()=>chooseObject(value.id);list.append(button);
   }
   if(focused)Array.from(list.querySelectorAll('button[data-detection-id]')).find(button=>button.dataset.detectionId===focused)?.focus({preventScroll:true});
@@ -280,6 +302,7 @@ function renderDisplay() {
   $('latest-btn').textContent=followLatest?'Following latest ↗':'Follow latest ↗';
   $('latest-btn').setAttribute('aria-pressed',String(followLatest));
   renderSelectedChanges(run);
+  $('paper-check-status').textContent=paperCheckText(run);
   renderMaskControls(run);
   renderInspector();
   renderDepthChecker();
@@ -295,8 +318,9 @@ function renderGallery() {
     const info=el('span','capture-info');
     info.append(el('strong','',dateText(captureDate(run),{hour:'numeric',minute:'2-digit',second:'2-digit'})),el('small','',dateText(captureDate(run),{month:'short',day:'numeric',year:'numeric'})));
     if(run.folder===currentRuns[0]?.folder)info.append(el('small','new-tag','LATEST'));
+    if(hasPaperFlag(run))info.append(el('small','new-tag','PAPER REVIEW'));
     const changes=run.change_log?.changes, count=Array.isArray(changes)?changes.length:null;
-    const summary=el('span','capture-summary'+(count?' has-changes':''),count===null?'Not analyzed':count===0?'No confirmed changes':`${count} recorded ${count===1?'change':'changes'} · inspect frame`);
+    const summary=el('span','capture-summary'+(count?' has-changes':''),hasPaperFlag(run)?'Possible paper · review capture':count===null?'Not analyzed':count===0?'No confirmed changes':`${count} recorded ${count===1?'change':'changes'} · inspect frame`);
     card.append(img,info,summary);card.onclick=()=>selectCapture(run.folder);grid.append(card);
   }
   if(focusedFolder){const card=Array.from(grid.children).find(c=>c.dataset.folder===focusedFolder);card?.focus({preventScroll:true});}
@@ -550,7 +574,7 @@ async function fetchCaptureStatus() {
   }
 }
 
-async function refresh(){const button=$('refresh-btn');button.disabled=true;try{await Promise.all([fetchMonitor(),fetchMaskCategories(),fetchOccupancy(),fetchCaptureStatus()]);await fetchRuns();}finally{button.disabled=false;}}
+async function refresh(){const button=$('refresh-btn');button.disabled=true;try{await Promise.all([fetchMonitor(),fetchMaskCategories(),fetchOccupancy(),fetchCaptureStatus(),fetchObjectRules()]);await fetchRuns();}finally{button.disabled=false;}}
 async function poll(){if(!document.hidden)await refresh();setTimeout(poll,5000);}
 $('refresh-btn').onclick=refresh;
 $('original-btn').onclick=()=>setView('original');$('overlay-btn').onclick=()=>setView('overlay');

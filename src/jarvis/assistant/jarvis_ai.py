@@ -324,7 +324,8 @@ TOOL_GROUP_NAMES: dict[str, tuple[str, ...]] = {
 INTENT_SYSTEM = (
     "Classify the user's request for a local voice assistant. Reply with exactly "
     "one label: chat, time, system, computer, vision, camera, or audio. Use camera only "
-    "when the user asks to take a new picture; use vision for existing room "
+    "when the user asks to take a new picture; use time only for the current local "
+    "date or time; use vision for existing room "
     "analysis; use system for Jarvis service health; use computer for filesystem, storage, RAM, CPU, and computer inspection questions."
 )
 FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -354,14 +355,23 @@ FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    (
-        "time",
-        re.compile(
-            r"\btime is it\b|\bwhat day is it\b|\bwhat(?:'s| is) today's date\b"
-            r"|\b(?:what(?:'s| is) (?:the )?|current |local |tell me the )(?:time|date|day)\b",
-            re.IGNORECASE,
-        ),
-    ),
+)
+
+# Match the entire request so a question about an event or another timezone
+# cannot take the local clock shortcut.
+LOCAL_CLOCK_REQUEST = re.compile(
+    r"(?:(?:hey )?jarvis )?"  # Optional wake phrase.
+    r"(?:please )?"
+    r"(?:"
+    r"what time is it|what day(?: of the week)? is it"
+    r"|what(?:'?s| is) (?:the (?:current |local )?(?:time|date|day)|today'?s date)"
+    r"|(?:(?:can|could|would) you (?:please )?)?(?:tell|give|show) me "
+    r"(?:the (?:current |local )?(?:time|date|day)|today'?s date|what time it is)"
+    r"|(?:current|local) time|time check|today'?s date"
+    r")"
+    r"(?: (?:right now|now|today))?"
+    r"(?: please)?",
+    re.IGNORECASE,
 )
 
 
@@ -441,6 +451,9 @@ def fast_route_request(user_text: str) -> str | None:
     for intent, pattern in FAST_ROUTES:
         if pattern.search(user_text):
             return intent
+    clock_request = " ".join(user_text.replace("’", "'").replace(",", " ").split())
+    if LOCAL_CLOCK_REQUEST.fullmatch(clock_request.rstrip(" .?!")):
+        return "time"
     return None
 
 
@@ -506,6 +519,9 @@ def ask(user_text: str) -> str:
         return answer
     fast_intent = fast_route_request(user_text)
     intent = fast_intent or classify_request(user_text, history)
+    if intent == "time" and fast_intent != "time":
+        # Only a confirmed local clock request may use the clock handler.
+        intent = "chat"
     status_emit("action", f"Selected request handler: {intent}.")
     if intent == "computer":
         answer = ask_computer(user_text, history)

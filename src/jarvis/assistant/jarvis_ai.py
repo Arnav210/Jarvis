@@ -365,12 +365,14 @@ LOCAL_CLOCK_REQUEST = re.compile(
     r"(?:"
     r"what time is it|what day(?: of the week)? is it"
     r"|what(?:'?s| is) (?:the (?:current |local )?(?:time|date|day)|today'?s date)"
-    r"|(?:(?:can|could|would) you (?:please )?)?(?:tell|give|show) me "
+    r"|(?:(?:(?:can|could|would) you (?:please )?)?(?:tell|give|show)"
+    r"|(?:would you )?mind (?:telling|giving|showing)) me "
     r"(?:the (?:current |local )?(?:time|date|day)|today'?s date|what time it is)"
     r"|(?:current|local) time|time check|today'?s date"
     r")"
     r"(?: (?:right now|now|today))?"
-    r"(?: please)?",
+    r"(?: please)?"
+    r"(?: jarvis)?",  # Optional name as a form of address.
     re.IGNORECASE,
 )
 

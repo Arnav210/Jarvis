@@ -25,13 +25,18 @@ local AI.
 1. **Priority.** From a `Priority` field on the board if one exists (`P0`–`P4`,
    or words such as Urgent, High, Medium and Low). Otherwise from labels such as
    `P1` or `priority: high`. Items without a priority come last.
-2. **Status.** In progress, then Blocked, then Ready or Todo, then Backlog or no status.
-   Items marked Done or Closed are hidden.
+2. **Status.** In progress or in review, then Blocked, then Ready or Todo, then Backlog or no status.
+   Done and closed items are excluded from the priority list and voice briefing.
 3. **Recent activity.** Items updated more recently come first.
 
 Jarvis adds short comments: blocked items, top-priority items, items that have not
 moved in 14 days, and ready items nobody has claimed. The comments come from fixed
 rules, not from AI.
+
+The website shows Backlog, Ready, In Progress, In Review, and Done in that order.
+Blocked work keeps its status badge and appears in In Progress. The Done column
+shows completed project items by most recent update. When Jarvis can only read
+open repository issues, completed project items are unavailable.
 
 ## Setup on the Jarvis computer
 

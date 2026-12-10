@@ -357,22 +357,34 @@ FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
-# Match the entire request so a question about an event or another timezone
-# cannot take the local clock shortcut.
+CLOCK_SUBJECT = (
+    r"(?:(?:the |our )?(?:(?:current|local|exact) )?"
+    r"(?:time and date|date and time|time|date|day(?: of the week)?)|today'?s date)"
+)
+CLOCK_QUESTION = (
+    r"what (?:time|date|day(?: of the week)?) (?:is it|it is)"
+    rf"|what(?:'?s| is) {CLOCK_SUBJECT}|what {CLOCK_SUBJECT} is"
+    r"|what (?:day|date) (?:is )?today|what day are we on"
+    r"|what time have you got|what does the clock say"
+)
+# Keep the full match so added phrasing cannot absorb an event or a different timezone.
 LOCAL_CLOCK_REQUEST = re.compile(
-    r"(?:(?:hey )?jarvis )?"  # Optional wake phrase.
-    r"(?:please )?"
+    r"(?:(?:hey |hi |okay |ok )?jarvis )?(?:please )?"
     r"(?:"
-    r"what time is it|what day(?: of the week)? is it"
-    r"|what(?:'?s| is) (?:the (?:current |local )?(?:time|date|day)|today'?s date)"
-    r"|(?:(?:(?:can|could|would) you (?:please )?)?(?:tell|give|show)"
-    r"|(?:would you )?mind (?:telling|giving|showing)) me "
-    r"(?:the (?:current |local )?(?:time|date|day)|today'?s date|what time it is)"
-    r"|(?:current|local) time|time check|today'?s date"
+    rf"{CLOCK_QUESTION}"
+    r"|(?:(?:(?:(?:can|could|would|will) you|i was wondering if you (?:can|could|would|will))"
+    r" (?:please )?)?"
+    r"(?:(?:tell|give|show|read) me|let me know)"
+    r"|(?:(?:would|do) you )?mind (?:(?:telling|giving|showing|reading) me|letting me know)) "
+    rf"(?:{CLOCK_SUBJECT}|{CLOCK_QUESTION})"
+    r"|(?:do you know|i(?:'d| would) like to know|i was wondering) "
+    rf"(?:{CLOCK_QUESTION})"
+    r"|(?:(?:do you|have you) (?:have|got)|got|(?:can|could|may) i (?:get|have)) "
+    r"(?:the (?:(?:current|local) )?time|(?:current|local) time|a time check)"
+    r"|(?:the |current |local )?time|time check|today'?s date"
     r")"
-    r"(?: (?:right now|now|today))?"
-    r"(?: please)?"
-    r"(?: jarvis)?",  # Optional name as a form of address.
+    r"(?: (?:right now|now|today|at the moment|here(?: right now| now)?|locally))?"
+    r"(?: please)?(?: jarvis(?: please)?)?",
     re.IGNORECASE,
 )
 

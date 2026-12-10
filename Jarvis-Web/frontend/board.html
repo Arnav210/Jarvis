@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#11151c"><title>Jarvis3000 · Mission Board</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261207-board">
+  <link rel="stylesheet" href="/static/style.css?v=20261210-kanban">
 </head>
 <body class="board-page">
   <a class="skip-link" href="#main">Skip to the mission board</a>
@@ -13,7 +13,7 @@
     <span class="connection"><span id="board-dot" class="dot"></span><span id="board-badge" role="status">Connecting</span></span>
   </header>
   <main id="main" class="board-main">
-    <section class="page-heading"><div><p class="eyebrow">03 / MISSION CONTROL</p><h1>Mission <span>Board</span></h1></div><div class="reactor-shell" aria-hidden="true"><span class="reactor-core"></span></div><div class="heading-note"><span class="heading-connection-label">Last sync</span><p id="board-sync">Waiting for the board</p><button id="board-refresh" class="button quiet">Refresh <span aria-hidden="true">↻</span></button></div></section>
+    <section class="page-heading"><h1>Mission Board</h1><div class="heading-note"><span class="heading-connection-label">Last sync</span><p id="board-sync">Waiting for the board</p><button id="board-refresh" class="button quiet">Refresh <span aria-hidden="true">↻</span></button></div></section>
 
     <section class="jarvis-says" aria-live="polite" aria-labelledby="jarvis-says-label">
       <span id="jarvis-says-label" class="jarvis-says-label">JARVIS //</span>
@@ -22,22 +22,24 @@
     <div id="board-notice" class="notice" role="status" hidden></div>
 
     <section class="summary" aria-label="Board totals">
-      <div class="stat primary-stat"><span>Open objectives</span><strong id="count-open">—</strong><small>Everything not marked done</small></div>
-      <div class="stat"><span>In progress</span><strong id="count-active">—</strong><small>Currently underway</small></div>
-      <div class="stat blocked-stat"><span>Blocked</span><strong id="count-blocked">—</strong><small>Waiting on something</small></div>
-      <div class="stat"><span>Ready and backlog</span><strong id="count-waiting">—</strong><small>Not started yet</small></div>
+      <div class="stat primary-stat"><span>Open objectives</span><strong id="count-open">—</strong></div>
+      <div class="stat"><span>In progress</span><strong id="count-active">—</strong></div>
+      <div class="stat blocked-stat"><span>Blocked</span><strong id="count-blocked">—</strong></div>
+      <div class="stat"><span>Ready and backlog</span><strong id="count-waiting">—</strong></div>
     </section>
 
     <section class="panel board-top" aria-labelledby="top-title">
-      <div class="panel-heading"><div><p class="eyebrow">PRIORITY ORDER</p><h2 id="top-title">Top priorities today</h2></div><a id="project-link" class="button quiet" href="#" target="_blank" rel="noopener noreferrer">Open on GitHub <span aria-hidden="true">↗</span></a></div>
+      <div class="panel-heading"><h2 id="top-title">Top priorities today</h2><a id="project-link" class="button quiet" href="#" target="_blank" rel="noopener noreferrer">Open on GitHub <span aria-hidden="true">↗</span></a></div>
       <ol id="top-list" class="top-list"></ol>
     </section>
 
     <section class="panel board-columns-panel" aria-labelledby="columns-title">
-      <div class="panel-heading"><div><p class="eyebrow">ACTIVE OBJECTIVES</p><h2 id="columns-title">Everything on the board</h2></div><p class="panel-note">Ranked by priority, then status, then most recent activity. Done items are hidden.</p></div>
-      <div id="board-columns" class="board-columns"></div>
+      <div class="panel-heading"><h2 id="columns-title">Everything on the board</h2></div>
+      <div class="board-scroll" role="region" aria-labelledby="columns-title" tabindex="0">
+        <div id="board-columns" class="board-columns"></div>
+      </div>
     </section>
   </main>
-  <script src="/static/board.js?v=20261207-board"></script>
+  <script src="/static/board.js?v=20261210-kanban"></script>
 </body>
 </html>

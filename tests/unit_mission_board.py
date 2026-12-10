@@ -62,7 +62,7 @@ class MissionBoardTests(unittest.TestCase):
         for phrase in no:
             self.assertFalse(mb.is_board_request(phrase), phrase)
 
-    def test_project_items_ranked_by_priority_status_and_recency_done_hidden(self):
+    def test_project_items_ranked_by_priority_status_and_recency(self):
         gh = FakeGh(project=[
             project_item('Write docs', 'Backlog', 'P2', 1),
             project_item('Ship gestures', 'In Progress', 'P1', 2),
@@ -79,11 +79,40 @@ class MissionBoardTests(unittest.TestCase):
                                   'Older P1 todo', 'Write docs', 'Draft idea'])
         self.assertEqual(data['source'], 'project')
         self.assertEqual(data['counts'], {'active': 1, 'blocked': 1, 'ready': 4, 'backlog': 1})
+        self.assertEqual([item['title'] for item in data['completed']], ['Old cleanup'])
         draft = data['objectives'][-1]
         self.assertEqual((draft['kind'], draft['number'], draft['url'], draft['priority']), ('Draft', None, '', ''))
         command = gh.calls[0]
         self.assertEqual(command[1:5], ['project', 'item-list', '3', '--owner'])
         self.assertEqual(gh.kwargs['timeout'], mb.GH_TIMEOUT)
+
+    def test_page_separates_review_and_done_and_keeps_blocked_work_visible(self):
+        gh = FakeGh(project=[
+            project_item('Backlog item', 'Backlog', number=1),
+            project_item('Ready item', 'Ready', number=2),
+            project_item('Active item', 'In Progress', number=3),
+            project_item('Blocked item', 'Blocked', number=4),
+            project_item('Review item', 'In Review', number=5),
+            project_item('Completed earlier', 'Done', 'P0', number=6),
+            project_item('Completed later', 'Done', number=7, updated='2026-12-07T09:00:00Z'),
+        ])
+        payload = mb.page_payload(mb.fetch(runner=gh, now=NOW), NOW)
+        self.assertEqual({item['number']: item['column'] for item in payload['objectives']},
+                         {1: 'backlog', 2: 'ready', 3: 'active', 4: 'active', 5: 'review'})
+        self.assertEqual([item['number'] for item in payload['completed']], [7, 6])
+        self.assertEqual(payload['total'], 5)
+        self.assertNotIn('Completed earlier', mb.spoken(payload, NOW))
+
+    def test_cache_without_completed_items_is_refreshed_before_its_ttl(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'board.json'
+            existing = mb.fetch(runner=FakeGh(project=[]), now=NOW)
+            del existing['completed']
+            mb.save_cache(existing, path)
+            gh = FakeGh(project=[project_item('Finished work', 'Done')])
+            upgraded = mb.board(runner=gh, now=NOW, path=path, max_age=60)
+            self.assertEqual(len(gh.calls), 1)
+            self.assertEqual(upgraded['completed'][0]['title'], 'Finished work')
 
     def test_priority_words_labels_and_odd_field_names(self):
         self.assertEqual(mb.priority_rank('🔴 Urgent'), 0)
@@ -105,6 +134,7 @@ class MissionBoardTests(unittest.TestCase):
         self.assertEqual(data['objectives'][0]['title'], 'Flask Integration Plan')
         self.assertEqual(data['objectives'][0]['bucket'], 'ready')
         self.assertEqual(data['objectives'][0]['priority'], 'P1')
+        self.assertIsNone(data['completed'])
         self.assertEqual(gh.calls[1][1:3], ['issue', 'list'])
 
     def test_project_error_is_reported_when_both_fail(self):

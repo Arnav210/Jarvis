@@ -26,7 +26,8 @@ STALE_DAYS = 14
 GH_TIMEOUT = 25
 
 DONE = {'done', 'closed', 'complete', 'completed', 'shipped', 'merged', 'finished', "won't do", 'wont do'}
-ACTIVE = {'in progress', 'doing', 'active', 'in review', 'review', 'started', 'working'}
+REVIEW = {'in review', 'review', 'under review', 'needs review', 'ready for review'}
+ACTIVE = {'in progress', 'doing', 'active', 'started', 'working'} | REVIEW
 BLOCKED = {'blocked', 'on hold', 'waiting'}
 READY = {'todo', 'to do', 'ready', 'up next', 'next', 'planned'}
 STATUS_RANK = {'active': 0, 'blocked': 1, 'ready': 2, 'backlog': 3}
@@ -241,9 +242,14 @@ def fetch(*, runner=None, now=None):
             raise project_error from None
         items, source = from_issues(data), 'issues'
     ranked = rank(items)
+    completed = sorted(
+        (item for item in items if item['bucket'] == 'done'),
+        key=lambda item: parse_time(item['updated']) or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    ) if source == 'project' else None
     return {
         'source': source, 'fetched_at': now.isoformat(), 'project_url': config['project_url'],
-        'objectives': ranked, 'total': len(ranked),
+        'objectives': ranked, 'completed': completed, 'total': len(ranked),
         'counts': {bucket: sum(1 for item in ranked if item['bucket'] == bucket) for bucket in STATUS_RANK},
         'stale': False,
     }
@@ -272,7 +278,7 @@ def board(*, runner=None, now=None, max_age=0, path=None):
     """Live board when possible; otherwise the last saved one, marked stale."""
     now = now or datetime.now(timezone.utc)
     cached = load_cache(path)
-    if cached and max_age:
+    if cached and max_age and 'completed' in cached:
         fetched = parse_time(cached.get('fetched_at'))
         if fetched and 0 <= (now - fetched).total_seconds() < max_age:
             return cached
@@ -379,8 +385,16 @@ def page_payload(data, now=None):
     now = now or datetime.now(timezone.utc)
     out = dict(data)
     out['remark'] = remark(data, now)
-    out['objectives'] = [dict(item, note=item_note(item, now), age_days=age_days(item, now))
-                         for item in data.get('objectives') or []]
+    out['objectives'] = []
+    for item in data.get('objectives') or []:
+        status = item['status'].strip().lower()
+        column = item['bucket']
+        if column == 'blocked':
+            column = 'active'
+        elif column == 'active' and any(label in status for label in REVIEW):
+            column = 'review'
+        out['objectives'].append(dict(item, column=column, note=item_note(item, now),
+                                      age_days=age_days(item, now)))
     return out
 
 

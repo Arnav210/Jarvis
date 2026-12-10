@@ -1,6 +1,12 @@
 'use strict';
 // Mission board. All board text is inserted with textContent, never as HTML.
-const COLUMNS = [['active', 'In progress'], ['blocked', 'Blocked'], ['ready', 'Ready'], ['backlog', 'Backlog']];
+const COLUMNS = [
+  ['backlog', 'Backlog', 'No items in the backlog.'],
+  ['ready', 'Ready', 'No items ready to start.'],
+  ['active', 'In Progress', 'No work in progress.'],
+  ['review', 'In Review', 'Nothing awaiting review.'],
+  ['done', 'Done', 'No completed items yet.'],
+];
 const REFRESH_MS = 5 * 60 * 1000;
 const $ = id => document.getElementById(id);
 
@@ -35,10 +41,10 @@ function titleNode(item) {
   return link;
 }
 
-function meta(item) {
+function meta(item, showStatus = true) {
   const row = el('div', 'objective-meta');
   if (item.priority) row.append(chip(item.priority, 'priority p' + item.priority.slice(1)));
-  row.append(chip(item.status, 'status ' + item.bucket));
+  if (showStatus || item.bucket === 'blocked') row.append(chip(item.status, 'status ' + item.bucket));
   if (item.kind && item.kind !== 'Issue') row.append(chip(item.kind, 'kind'));
   (item.labels || []).slice(0, 4).forEach(label => row.append(chip(label, 'label')));
   const who = (item.assignees || []).join(', ');
@@ -66,23 +72,28 @@ function renderTop(items) {
   });
 }
 
-function renderColumns(items) {
+function renderColumns(items, completed) {
   const host = $('board-columns');
   host.replaceChildren();
-  COLUMNS.forEach(([bucket, label]) => {
-    const group = items.filter(item => item.bucket === bucket);
-    const column = el('section', 'board-column ' + bucket);
-    column.setAttribute('aria-label', `${label}: ${group.length}`);
+  COLUMNS.forEach(([key, label, empty]) => {
+    const group = key === 'done' ? completed : items.filter(item => item.column === key);
+    const column = el('section', 'board-column ' + key);
+    column.setAttribute('aria-labelledby', 'board-column-' + key);
     const head = el('h3', null, label);
-    head.append(el('span', 'column-count', String(group.length)));
+    head.id = 'board-column-' + key;
+    head.append(el('span', 'column-count', group ? String(group.length) : '—'));
     column.append(head);
-    if (!group.length) column.append(el('p', 'empty', 'Nothing here.'));
-    group.forEach(item => {
+    if (!group?.length) {
+      column.append(el('p', 'empty', group ? empty : 'Completed items are unavailable.'));
+    }
+    for (const item of group || []) {
       const card = el('article', 'objective-card');
-      card.append(titleNode(item), meta(item));
-      if (item.note) card.append(el('p', 'jarvis-note', item.note));
+      card.append(titleNode(item));
+      const details = meta(item, false);
+      if (details.childElementCount) card.append(details);
+      if (item.note && item.note !== 'Already underway.') card.append(el('p', 'jarvis-note', item.note));
       column.append(card);
-    });
+    }
     host.append(column);
   });
 }
@@ -94,10 +105,11 @@ function setStatus(online, text) {
 
 function render(data) {
   const items = Array.isArray(data.objectives) ? data.objectives : [];
+  const completed = Array.isArray(data.completed) ? data.completed : null;
   const counts = data.counts || {};
   $('board-remark').textContent = data.remark || '';
   $('count-open').textContent = items.length;
-  $('count-active').textContent = counts.active ?? 0;
+  $('count-active').textContent = items.filter(item => item.column === 'active').length;
   $('count-blocked').textContent = counts.blocked ?? 0;
   $('count-waiting').textContent = (counts.ready ?? 0) + (counts.backlog ?? 0);
   const project = safeLink(data.project_url);
@@ -118,7 +130,7 @@ function render(data) {
     setStatus(true, 'Live');
   }
   renderTop(items);
-  renderColumns(items);
+  renderColumns(items, completed);
 }
 
 async function load(refresh = false) {

@@ -77,9 +77,9 @@ class MissionBoardTests(unittest.TestCase):
         self.assertEqual(mb.spoken_personal(assigned, 'Soni'), 'Hi Soni, your tasks today are: My issue.')
         self.assertIn('no open GitHub issues', mb.spoken_personal([], 'Soni'))
 
-    def test_github_identity_uses_profile_name_and_login(self):
-        with patch.object(mb, 'run_gh', return_value={'login': 'SoniDhenuva', 'name': 'Soni Dhenuva'}):
-            self.assertEqual(mb.github_identity(), {'login': 'SoniDhenuva', 'name': 'Soni'})
+    def test_personal_identity_uses_configured_assignee_not_gh_user(self):
+        with patch.dict(mb.os.environ, {'JARVIS_BOARD_ASSIGNEE': '@Sonidhenuva', 'JARVIS_BOARD_NAME': 'Soni'}):
+            self.assertEqual(mb.personal_identity(), {'login': 'Sonidhenuva', 'name': 'Soni'})
 
     def test_project_items_ranked_by_priority_status_and_recency(self):
         gh = FakeGh(project=[

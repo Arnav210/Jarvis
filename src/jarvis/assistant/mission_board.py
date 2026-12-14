@@ -55,6 +55,8 @@ def settings():
         'owner': owner,
         'number': number,
         'repo': os.environ.get('JARVIS_BOARD_REPO', 'Arnav210/Jarvis'),
+        'assignee': os.environ.get('JARVIS_BOARD_ASSIGNEE', 'Sonidhenuva'),
+        'assignee_name': os.environ.get('JARVIS_BOARD_NAME', 'Soni'),
         'project_url': f'https://github.com/users/{owner}/projects/{number}',
         'page_url': os.environ.get('JARVIS_BOARD_PAGE', 'http://127.0.0.1:8000/board'),
     }
@@ -277,16 +279,12 @@ def fetch(*, runner=None, now=None):
     }
 
 
-def github_identity(*, runner=None):
-    profile = run_gh(['api', 'user'], runner=runner)
-    if not isinstance(profile, dict):
-        raise BoardError('GitHub returned an unexpected user profile')
-    login = text_value(profile.get('login'), 60)
+def personal_identity():
+    config = settings()
+    login = text_value(config['assignee'], 60).lstrip('@')
     if not login:
-        raise BoardError('GitHub user profile did not include a login')
-    name = text_value(profile.get('name'), 80) or login
-    name = re.sub(r'([a-z])([A-Z])', r'\1 \2', name).split()[0]
-    return {'login': login, 'name': name}
+        raise BoardError('Set JARVIS_BOARD_ASSIGNEE to your GitHub username')
+    return {'login': login, 'name': text_value(config['assignee_name'], 60) or login}
 
 
 def personal_objectives(data, login):
@@ -486,7 +484,7 @@ def present_personal(speak, emit, *, loader=None, identity_loader=None):
          activity_caption='Reading your mission-board tasks', activity_step='board', model_pending='0')
     try:
         data = (loader or board)()
-        identity = (identity_loader or github_identity)()
+        identity = (identity_loader or personal_identity)()
     except BoardError as error:
         speak(failure_message(error))
         return False

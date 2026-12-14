@@ -77,6 +77,28 @@ def is_board_request(text):
         r")(?: (?:for )?today)?(?: jarvis)?(?: please)?", text))
 
 
+def is_team_board_request(text):
+    """Explicit team wording always requests the existing shared board."""
+    return bool(re.fullmatch(
+        r"(?:hey )?(?:jarvis )?(?:(?:can|could|would) you )?(?:please )?"
+        r"(?:"
+        r"what(?:'s| s| is) (?:on )?(?:the )?(?:team(?:'s|s)?|our) (?:mission )?board(?: (?:for )?today)?"
+        r"|(?:show|open|pull up|bring up|read|give)(?: me)? (?:the )?(?:team(?:'s|s)?|our) (?:mission )?board"
+        r")(?: (?:for )?today)?(?: jarvis)?(?: please)?", text))
+
+
+def is_personal_board_request(text):
+    """Personal mission-board phrases are distinct from the shared team board."""
+    return bool(re.fullmatch(
+        r"(?:hey )?(?:jarvis )?(?:(?:can|could|would) you )?(?:please )?"
+        r"(?:"
+        r"what(?:'s| s| is) (?:on )?(?:the )?mission board(?: (?:for )?today)?"
+        r"|what(?:'s| s| is) (?:on )?my (?:mission )?board(?: (?:for )?today)?"
+        r"|(?:show|open|pull up|bring up|read|give)(?: me)? my mission board"
+        r"|what are my tasks(?: (?:for )?today)?"
+        r")(?: (?:for )?today)?(?: jarvis)?(?: please)?", text))
+
+
 # ----- reading the board ------------------------------------------------------
 
 def run_gh(args, *, runner=None):
@@ -255,6 +277,25 @@ def fetch(*, runner=None, now=None):
     }
 
 
+def github_identity(*, runner=None):
+    profile = run_gh(['api', 'user'], runner=runner)
+    if not isinstance(profile, dict):
+        raise BoardError('GitHub returned an unexpected user profile')
+    login = text_value(profile.get('login'), 60)
+    if not login:
+        raise BoardError('GitHub user profile did not include a login')
+    name = text_value(profile.get('name'), 80) or login
+    name = re.sub(r'([a-z])([A-Z])', r'\1 \2', name).split()[0]
+    return {'login': login, 'name': name}
+
+
+def personal_objectives(data, login):
+    login = login.casefold()
+    return [item for item in data.get('objectives', [])
+            if item.get('kind') == 'Issue'
+            and any(str(assignee).casefold() == login for assignee in item.get('assignees', []))]
+
+
 def save_cache(board, path=None):
     path = Path(path or cache_path())
     try:
@@ -372,6 +413,17 @@ def spoken(data, now=None):
     return ' '.join(parts)
 
 
+def spoken_personal(items, name):
+    name = text_value(name, 60) or 'there'
+    if not items:
+        return f'Hi {name}, you have no open GitHub issues assigned to you on the mission board today.'
+    titles = [item['title'] for item in items[:TOP_COUNT]]
+    message = f'Hi {name}, your tasks today are: ' + '; '.join(titles) + '.'
+    if len(items) > TOP_COUNT:
+        message += f' You have {len(items) - TOP_COUNT} more open issues assigned to you.'
+    return message
+
+
 def failure_message(error):
     text = str(error)
     if 'not installed' in text:
@@ -426,6 +478,19 @@ def present(speak, emit, *, loader=None, opener=None):
     if shown:
         message += ' The full board is on screen.'
     speak(message)
+    return True
+
+
+def present_personal(speak, emit, *, loader=None, identity_loader=None):
+    emit('action', 'Reading your assigned mission-board issues from GitHub.',
+         activity_caption='Reading your mission-board tasks', activity_step='board', model_pending='0')
+    try:
+        data = (loader or board)()
+        identity = (identity_loader or github_identity)()
+    except BoardError as error:
+        speak(failure_message(error))
+        return False
+    speak(spoken_personal(personal_objectives(data, identity['login']), identity['name']))
     return True
 
 

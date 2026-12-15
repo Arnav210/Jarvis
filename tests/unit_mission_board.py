@@ -61,25 +61,6 @@ class MissionBoardTests(unittest.TestCase):
             self.assertTrue(mb.is_board_request(phrase), phrase)
         for phrase in no:
             self.assertFalse(mb.is_board_request(phrase), phrase)
-        self.assertTrue(mb.is_personal_board_request('jarvis what is on the mission board today'))
-        self.assertTrue(mb.is_personal_board_request('what are my tasks today'))
-        self.assertTrue(mb.is_team_board_request("jarvis what's on the team's mission board today"))
-        self.assertTrue(mb.is_team_board_request('what is on the teams mission board today'))
-
-    def test_personal_board_filters_to_open_issues_assigned_to_current_user(self):
-        items = [
-            mb.objective('My issue', assignees=['SoniDhenuva']),
-            mb.objective('Someone else issue', assignees=['other-user']),
-            mb.objective('My pull request', kind='Pull request', assignees=['SoniDhenuva']),
-        ]
-        assigned = mb.personal_objectives({'objectives': items}, 'sonidhenuva')
-        self.assertEqual([item['title'] for item in assigned], ['My issue'])
-        self.assertEqual(mb.spoken_personal(assigned, 'Soni'), 'Hi Soni, your tasks today are: My issue.')
-        self.assertIn('no open GitHub issues', mb.spoken_personal([], 'Soni'))
-
-    def test_github_identity_uses_profile_name_and_login(self):
-        with patch.object(mb, 'run_gh', return_value={'login': 'SoniDhenuva', 'name': 'Soni Dhenuva'}):
-            self.assertEqual(mb.github_identity(), {'login': 'SoniDhenuva', 'name': 'Soni'})
 
     def test_project_items_ranked_by_priority_status_and_recency(self):
         gh = FakeGh(project=[
@@ -234,29 +215,15 @@ class MissionBoardTests(unittest.TestCase):
         self.assertFalse(mb.present(spoken.append, lambda *a, **k: None, loader=broken, opener=lambda: self.fail('no page')))
         self.assertIn('gh auth login', spoken[0])
 
-    def test_present_personal_greets_and_reads_assigned_tasks(self):
-        spoken, emitted = [], []
-        data = {'objectives': [mb.objective('Prepare lesson', assignees=['SoniDhenuva'])]}
-        self.assertTrue(mb.present_personal(
-            spoken.append, lambda *args, **kwargs: emitted.append(args), loader=lambda: data,
-            identity_loader=lambda: {'login': 'SoniDhenuva', 'name': 'Soni'}))
-        self.assertEqual(spoken, ['Hi Soni, your tasks today are: Prepare lesson.'])
-        self.assertEqual(len(emitted), 1)
-
     def test_router_sends_board_phrases_to_the_board(self):
         with patch.object(assistant, 'load_state', return_value={'paused': False}), \
              patch.object(assistant, 'status_emit'), patch.object(assistant, 'speak'), \
-             patch.object(assistant, 'present_board') as board, \
-             patch.object(assistant, 'present_personal_board') as personal, patch.object(assistant, 'ask_ai') as ai, \
+             patch.object(assistant, 'present_board') as board, patch.object(assistant, 'ask_ai') as ai, \
              patch.object(assistant, 'spotify_command') as spotify, \
              patch.object(assistant, 'run', side_effect=AssertionError('No external commands')):
             for phrase in ['What is on the board today, Jarvis?', "Hey Jarvis, what's on the board?", 'What are my priorities today?']:
                 assistant.route(phrase)
             self.assertEqual(board.call_count, 3)
-            assistant.route('Jarvis, what is on the mission board today?')
-            personal.assert_called_once()
-            assistant.route("Jarvis, what's on the team's mission board today?")
-            self.assertEqual(board.call_count, 4)
             ai.assert_not_called(); spotify.assert_not_called()
             board.reset_mock()
             with patch.object(assistant, 'load_state', return_value={'paused': True}):

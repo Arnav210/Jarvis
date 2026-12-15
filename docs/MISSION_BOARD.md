@@ -2,9 +2,7 @@
 
 Ask **"Hey Jarvis, what is on the board today?"** and Jarvis reads the GitHub project
 board, ranks the open items, speaks the top three, and opens the board page on the
-Jarvis desktop. Ask **"Jarvis, what is on the mission board today?"** to hear the
-open GitHub issues assigned to the signed-in GitHub user. Explicit team wording, such
-as **"what is on the team's mission board today?"**, continues to read the shared board.
+Jarvis desktop.
 
 The same data is shown at `/board` on the Jarvis website (also linked from the main
 dashboard's navigation).

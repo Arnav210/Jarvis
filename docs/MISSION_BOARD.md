@@ -3,7 +3,7 @@
 Ask **"Hey Jarvis, what is on the board today?"** and Jarvis reads the GitHub project
 board, ranks the open items, speaks the top three, and opens the board page on the
 Jarvis desktop. Ask **"Jarvis, what is on the mission board today?"** to hear the
-open GitHub issues assigned to `JARVIS_BOARD_ASSIGNEE`. Explicit team wording, such
+open GitHub issues assigned to the signed-in GitHub user. Explicit team wording, such
 as **"what is on the team's mission board today?"**, continues to read the shared board.
 
 The same data is shown at `/board` on the Jarvis website (also linked from the main
@@ -48,17 +48,13 @@ gh auth login --scopes read:project
 gh project item-list 3 --owner Arnav210 --format json --limit 5   # should print items
 ```
 
-Sign in as an account that can see the project. This account can differ from the
-assignee Jarvis reads for the personal mission-board command. The default assignee is
-`Sonidhenuva` and the default greeting is `Soni`; override them with
-`JARVIS_BOARD_ASSIGNEE` and `JARVIS_BOARD_NAME` in the Jarvis service environment.
-Run `gh auth login` as the same system user that runs the Jarvis services, then restart
-the relevant service after changing its environment.
+Sign in as an account that can see the project. Both the voice command and the
+website use this sign-in, so run `gh auth login` as the same user that runs the
+Jarvis services. Restart the website service after signing in.
 
 Optional settings (see `config/jarvis.env.example`): `JARVIS_BOARD_OWNER`,
-`JARVIS_BOARD_NUMBER`, `JARVIS_BOARD_REPO`, `JARVIS_BOARD_PAGE` (the URL opened on
-the desktop, defaulting to `http://127.0.0.1:8000/board`), `JARVIS_BOARD_ASSIGNEE`,
-and `JARVIS_BOARD_NAME`.
+`JARVIS_BOARD_NUMBER`, `JARVIS_BOARD_REPO`, and `JARVIS_BOARD_PAGE`, which is the
+URL opened on the desktop and defaults to `http://127.0.0.1:8000/board`.
 
 ## Offline behaviour
 

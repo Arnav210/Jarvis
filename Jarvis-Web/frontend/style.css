@@ -205,6 +205,25 @@ dialog p {font-size:13px;color:var(--muted);margin-top:16px}
 .depth-object-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:300px;overflow:auto}
 .depth-object-choice {min-width:0;min-height:42px;padding:8px 10px;text-align:left;text-transform:capitalize}
 .depth-object-choice[aria-pressed=true] {color:var(--accent);background:var(--accent-surface);box-shadow:inset 0 -2px var(--accent)}
+/* Picked pair: the first and second pick share one color between the button and the photo. */
+.depth-checker-panel {--pick-1:#7cc8ff;--pick-2:#ffb86b}
+.depth-object-choice[data-pick="1"],.depth-pick.pick-1 {--pick:var(--pick-1)}
+.depth-object-choice[data-pick="2"],.depth-pick.pick-2 {--pick:var(--pick-2)}
+.depth-object-choice[data-pick] {color:var(--pick);background:color-mix(in srgb,var(--pick) 14%,transparent);box-shadow:inset 0 0 0 1px var(--pick),inset 0 -3px var(--pick)}
+.depth-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.depth-overlay[hidden] {display:none}
+.depth-overlay * {vector-effect:non-scaling-stroke}
+.depth-dim {fill:#000;opacity:.5}
+.depth-hover {fill:#ffffff1a;stroke:var(--text);stroke-width:1.5;stroke-dasharray:5 4}
+.depth-pick-glow {fill:none;stroke:var(--pick);stroke-width:8;stroke-opacity:.35;stroke-linejoin:round}
+.depth-pick-outline {fill:none;stroke:var(--pick);stroke-width:2.5;stroke-linejoin:round}
+.depth-bubble {fill:var(--pick);stroke:#11151c;stroke-width:1.5}
+.depth-bubble-text,.depth-distance text {font-family:var(--mono);font-weight:700;text-anchor:middle;dominant-baseline:central}
+.depth-bubble-text {fill:#11151c}
+.depth-link {stroke:var(--text);stroke-width:2;stroke-dasharray:6 5}
+.depth-link.measured {stroke-dasharray:none}
+.depth-distance rect {fill:#11151ce6;stroke:var(--text);stroke-width:1}
+.depth-distance text {fill:var(--text)}
 #depth-object-empty {margin-top:12px}
 .gap-tool {margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .gap-tool-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}

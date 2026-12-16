@@ -746,7 +746,26 @@ def inspection_capture(run_id):
 @app.get('/api/detections/{run_id}')
 def get_detections(run_id: str):
     folder, manifest, original, size, detections = inspection_capture(run_id)
+    for detection in detections:
+        detection['outline'] = mask_outline(folder, manifest['detections'][detection['id']], size) if detection['mask_available'] else None
     return {'run_id': run_id, 'width': size[0], 'height': size[1], 'detections': detections}
+
+
+def mask_outline(folder, value, size):
+    """Simplified outer edges of a saved mask in picture pixels, or None so the page uses the box."""
+    import cv2
+    import numpy as np
+    try:
+        mask = inspection_mask(folder, value, size)
+    except HTTPException:
+        return None
+    contours, _ = cv2.findContours(np.array(mask), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    polygons = []
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:8]:
+        points = cv2.approxPolyDP(contour, max(1.0, .002 * cv2.arcLength(contour, True)), True).reshape(-1, 2)
+        if len(points) >= 3:
+            polygons.append(points.tolist())
+    return polygons or None
 
 
 def inspection_mask(folder, value, size):

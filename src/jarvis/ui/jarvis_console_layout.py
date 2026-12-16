@@ -199,7 +199,7 @@ def timeline(data,activity):
     if action:steps.append((stamp(['controlling','selected','sending','checking the local','matching']),action))
     reply=clean(data.get('reply',''))
     if reply and activity!='attention':
-        action='Started playback' if reply.startswith(('Playing ','Resuming music')) else 'Paused music' if reply=='Music paused.' else 'Stopped music' if reply=='Music stopped.' else 'Speaking response' if activity=='speaking' else 'Delivered response'
+        action='Started playback' if reply.startswith(('Playing ','Resuming music')) else 'Paused music' if reply=='Music paused.' else 'Stopped music' if reply=='Music stopped.' else 'Speaking response' if activity=='speaking' else 'Preparing audio' if activity=='processing' else 'Delivered response'
         steps.append((stamp(['playing the response','speaking']),action))
     if activity=='attention':steps.append((events[-1][0] if events else '','Needs attention'))
     elif activity=='standby' and reply:steps.append((stamp(['command finished','command complete']),'Complete'))

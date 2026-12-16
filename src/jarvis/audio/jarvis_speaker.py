@@ -16,10 +16,20 @@ import sys
 import wave
 from pathlib import Path
 
+# Both wake previews and the listener use this exact command. A failed
+# connection falls through to the original single-process recognizer.
+if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1:3] == ["identify", "--response-color"]:
+    from jarvis.audio.jarvis_voice_id import lookup
+    reply = lookup(sys.argv[3])
+    if reply is not None:
+        print(reply)
+        sys.exit(0)
+
 import numpy as np
 import sherpa_onnx
 
 from jarvis.audio.jarvis_respeaker_led import SPEAKER_COLORS
+from jarvis.assistant.speaker_turn import ALLOWED, THRESHOLD, MIN_MARGIN, accepted
 
 
 PROJECT = Path.home() / "Jarvis"
@@ -31,15 +41,6 @@ MODEL = Path(
 )
 SAMPLES = PROJECT / "VoiceProfiles" / "samples"
 PROFILES = PROJECT / "VoiceProfiles" / "profiles"
-ALLOWED = {
-    "arnav": "Arnav",
-    "shriya": "Shriya",
-    "soni": "Soni",
-    "xavier": "Xavier",
-}
-THRESHOLD = float(os.environ.get("JARVIS_SPEAKER_THRESHOLD", "0.70"))
-MIN_MARGIN = float(os.environ.get("JARVIS_SPEAKER_MARGIN", "0.10"))
-
 def extractor() -> sherpa_onnx.SpeakerEmbeddingExtractor:
     if not MODEL.is_file():
         raise FileNotFoundError(f"Speaker model is missing: {MODEL}")
@@ -55,7 +56,7 @@ def extractor() -> sherpa_onnx.SpeakerEmbeddingExtractor:
 
 
 def load_wav(path: Path) -> tuple[np.ndarray, int]:
-    with wave.open(str(path), "rb") as audio:
+    with wave.open(str(path) if isinstance(path, Path) else path, "rb") as audio:
         if audio.getnchannels() != 1 or audio.getsampwidth() != 2:
             raise ValueError(f"Expected 16-bit mono WAV: {path}")
         rate = audio.getframerate()
@@ -146,15 +147,10 @@ def load_profiles() -> list[tuple[str, np.ndarray, np.ndarray]]:
     return profiles
 
 
-def identify(path_value: str, *, response_color: bool = False) -> int:
-    path = Path(path_value)
-    profiles = load_profiles()
-
+def recognize(path, model, profiles) -> str:
     if not profiles:
-        print("Unknown|0.000|0.000|" if response_color else "Unknown|0.000|0.000")
-        return 0
-
-    query = embedding(path, extractor())
+        return "Unknown|0.000|0.000|"
+    query = embedding(path, model)
     scores = [
         (name, score_profile(query, embeddings, centroid))
         for name, embeddings, centroid in profiles
@@ -163,11 +159,15 @@ def identify(path_value: str, *, response_color: bool = False) -> int:
     name, score = max(scores, key=lambda item: item[1])
     runner_up = scores[1][1] if len(scores) > 1 else -1.0
     margin = score - runner_up
+    name = accepted(name, score, margin)
     result = f"{name}|{score:.3f}|{margin:.3f}"
-    if response_color:
-        led_speaker = name if name in SPEAKER_COLORS else ""
-        result += f"|{led_speaker}"
-    print(result)
+    led_speaker = name if name in SPEAKER_COLORS else ""
+    return f"{result}|{led_speaker}"
+
+
+def identify(path_value: str, *, response_color: bool = False) -> int:
+    result = recognize(Path(path_value), extractor(), load_profiles())
+    print(result if response_color else result.rsplit("|", 1)[0])
     return 0
 
 

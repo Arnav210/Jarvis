@@ -7,6 +7,7 @@ if __package__ in (None, ""):
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))
 
+import os
 import signal
 import subprocess
 import threading
@@ -76,7 +77,7 @@ if __name__ == '__main__':
     # Keep the BRIO's native 1440p JPEG frames; avoid a second lossy encode.
     process = subprocess.Popen(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
                                 '-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', '30',
-                                '-video_size', '2560x1440', '-i', '/dev/video0',
+                                '-video_size', '2560x1440', '-i', os.environ.get('JARVIS_CAMERA_DEVICE', '/dev/video0'),
                                 '-an', '-c:v', 'copy',
                                 '-f', 'image2pipe', '-'], stdout=subprocess.PIPE)
 

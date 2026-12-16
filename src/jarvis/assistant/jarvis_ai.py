@@ -21,6 +21,7 @@ import urllib.request
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from jarvis.assistant import personality
 from jarvis.ui.jarvis_status import emit as status_emit
 from jarvis.ui.jarvis_status import attention as status_attention
 from typing import Any, Callable
@@ -135,6 +136,28 @@ def get_local_time() -> str:
     """Return the Ubuntu machine's current local date and time."""
     now = datetime.now().astimezone()
     return now.strftime("It is %I:%M %p on %A, %B %-d, %Y, in timezone %Z.").replace(" 0", " ")
+
+
+def spoken_clock(question: str) -> str:
+    now = datetime.now().astimezone()
+    q = question.lower()
+    zone = re.search(r"\btime\s*zone\b", q)
+    clock = re.search(r"\b(?:time|clock|hour)\b", re.sub(r"\btime\s*zone\b", "", q))
+    date = re.search(r"\bdate\b", q)
+    day = re.search(r"\b(?:day|weekday)\b", q)
+    if zone and not (clock or date or day):
+        return now.strftime("We're in %Z.")
+    answer = ""
+    if clock or not (day or date):
+        answer = now.strftime("%-I:%M %p")
+        if zone:
+            answer += now.strftime(" %Z")
+    if date or day:
+        fmt = "%A, %B %-d, %Y" if date else "%A"
+        answer += (" on " if answer else "") + now.strftime(fmt)
+    if zone and not clock:
+        answer += now.strftime(" here in %Z")
+    return f"It's {answer}."
 
 
 def latest_manifest() -> tuple[Path, dict[str, Any]] | None:
@@ -357,7 +380,7 @@ FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "time",
         re.compile(
-            r"\btime is it\b|\bwhat day is it\b|\bwhat(?:'s| is) today's date\b"
+            r"\btime is it\b|\bwhat (?:is (?:the |our )?)?time ?zone\b|\bwhat weekday is it\b|\bwhat day is it\b|\bwhat(?:'s| is) today's date\b"
             r"|\b(?:what(?:'s| is) (?:the )?|current |local |tell me the )(?:time|date|day)\b",
             re.IGNORECASE,
         ),
@@ -497,7 +520,7 @@ def execute_tool(call: dict[str, Any]) -> tuple[str, str]:
 
 
 def ask(user_text: str) -> str:
-    history = load_history()
+    history = [] if os.getenv("JARVIS_CONVERSATION_MAX_TURNS") == "1" else load_history()
     from jarvis.computer.jarvis_computer import is_computer_request, ask as ask_computer
     if is_computer_request(user_text):
         status_emit("action", "Selected request handler: computer inspection.")
@@ -514,7 +537,7 @@ def ask(user_text: str) -> str:
 
     direct_answer = ""
     if intent == "time":
-        direct_answer = get_local_time()
+        direct_answer = spoken_clock(user_text)
     elif intent == "system":
         direct_answer = get_system_status()
     elif intent == "vision":
@@ -555,16 +578,7 @@ def ask(user_text: str) -> str:
 
     selected_names = set(TOOL_GROUP_NAMES.get(intent, ()))
     selected_tools = [TOOL_BY_NAME[name] for name in selected_names]
-    speaker_context = SPEAKER if SPEAKER != "Unknown" else "an unidentified speaker"
-    system = (
-        "You are Jarvis, a concise local voice assistant. Answer the request "
-        "directly in plain text for speech, normally one or two short sentences. "
-        "Do not ask a follow-up unless an action cannot safely proceed. Use an available tool "
-        "when current device, camera, vision, time, or service data is required. "
-        "Ask one short question if action details are unsafe or unclear. Never "
-        "claim an action succeeded unless a tool confirms it, and never invent "
-        f"tools. The current speaker is {speaker_context}."
-    )
+    system = personality.prompt()
     messages: list[dict[str, Any]] = [{"role": "system", "content": system}, *history]
     messages.append({"role": "user", "content": user_text})
 

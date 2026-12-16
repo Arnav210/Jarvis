@@ -221,7 +221,7 @@ def observe(line):
     elif text.startswith('Speaker: '):
         emit(speaker=text[9:])
     elif text.startswith('Jarvis: '):
-        emit('speaking', 'Playing the response.', reply=text[8:])
+        emit(reply=text[8:])  # Text alone does not indicate playback.
     elif 'Transcribing with' in text:
         emit('transcribing', 'Converting microphone audio into text.')
     elif 'using local fallback' in text:

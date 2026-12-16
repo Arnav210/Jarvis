@@ -14,7 +14,7 @@ piper_model="${JARVIS_PIPER_MODEL:-$script_dir/voices/en_GB-alan-medium/en_GB-al
 length_scale="${JARVIS_LENGTH_SCALE:-1.05}"
 sentence_silence="${JARVIS_SENTENCE_SILENCE:-0.2}"
 piper_volume="${JARVIS_PIPER_VOLUME:-1.0}"
-lead_in_ms="${JARVIS_LEAD_IN_MS:-600}"
+lead_in_ms="${JARVIS_LEAD_IN_MS:-100}"
 engine="${JARVIS_ENGINE:-piper}"
 playback_latency="${JARVIS_PLAYBACK_LATENCY:-200ms}"
 runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -28,12 +28,30 @@ playback_file=$(mktemp --tmpdir="$runtime_dir" jarvis-playback.XXXXXX.wav)
 trap 'rm -f "$audio_file" "$playback_file"' EXIT
 
 play_audio() {
+    local -a player=(pw-play --latency "$playback_latency" "$1")
+    local helper="$script_dir/src/jarvis/audio/jarvis_interrupt.py"
+    if [[ -d "${JARVIS_INTERRUPT_DIR:-}" && -f "$helper" && -x "$script_dir/.venv-wake/bin/python" ]]; then
+        player=("$script_dir/.venv-wake/bin/python" "$helper" "$1" "$message")
+    fi
+    if [[ "${player[0]}" == pw-play && -n "${JARVIS_STATUS_FILE:-}" ]]; then
+        player=(/usr/bin/python3 -c '
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from jarvis.ui.jarvis_status import emit
+with subprocess.Popen(sys.argv[2:]) as proc:
+    emit("speaking", "Playing the response through the room speaker.")
+    sys.exit(proc.wait())' "$script_dir/src" "${player[@]}")
+    fi
+    run_player
+}
+
+run_player() {
     local speaker_python="$script_dir/.venv-speaker/bin/python"
     local led_tool="$script_dir/src/jarvis/audio/jarvis_respeaker_led.py"
     if [[ -n "${JARVIS_RESPONSE_LED_SPEAKER:-}" && -x "$speaker_python" && -f "$led_tool" ]]; then
-        "$speaker_python" "$led_tool" "$JARVIS_RESPONSE_LED_SPEAKER" pw-play --latency "$playback_latency" "$1"
+        "$speaker_python" "$led_tool" "$JARVIS_RESPONSE_LED_SPEAKER" "${player[@]}"
     else
-        pw-play --latency "$playback_latency" "$1"
+        "${player[@]}"
     fi
 }
 
@@ -47,6 +65,25 @@ play_with_lead_in() {
 }
 
 if [[ "$engine" != "espeak" && -x "$piper_bin" && -f "$piper_model" ]]; then
+    socket_path="${JARVIS_PIPER_SOCKET:-$runtime_dir/jarvis-piper/voice.sock}"
+    stream="$script_dir/src/jarvis/audio/jarvis_stream.py"
+    if [[ -S "$socket_path" && -f "$stream" && -x "$script_dir/.venv-wake/bin/python" &&
+          "$piper_bin" == "$script_dir/.venv-tts/bin/piper" &&
+          "$piper_model" == "$script_dir/voices/en_GB-alan-medium/en_GB-alan-medium.onnx" &&
+          "${JARVIS_STREAM_TTS:-1}" == 1 ]]; then
+        player=("$script_dir/.venv-wake/bin/python" -B "$stream" "$socket_path" "$lead_in_ms"
+                "$length_scale" "$sentence_silence" "$piper_volume" "$message")
+        result=0
+        OPENBLAS_NUM_THREADS=1 run_player || result=$?
+        if [[ "$result" != 75 ]]; then exit "$result"; fi
+    fi
+    if [[ -S "$socket_path" && "$piper_bin" == "$script_dir/.venv-tts/bin/piper" &&
+          "$piper_model" == "$script_dir/voices/en_GB-alan-medium/en_GB-alan-medium.onnx" ]] &&
+       printf '%s' "$message" | /usr/bin/python3 -B "$script_dir/src/jarvis/audio/jarvis_piper.py" client "$socket_path" "$length_scale" "$sentence_silence" "$piper_volume" >"$audio_file"; then
+        play_with_lead_in
+        exit 0
+    fi
+
     if printf "%s\n" "$message" | "$piper_bin" --model "$piper_model" --output-file "$audio_file" --length-scale "$length_scale" --sentence-silence "$sentence_silence" --volume "$piper_volume" >/dev/null 2>&1; then
         play_with_lead_in
         exit 0

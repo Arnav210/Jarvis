@@ -183,6 +183,8 @@ def is_computer_request(text):
     return bool(direct or (followup and read_context().get('path')))
 
 def read_context():
+    if os.getenv("JARVIS_CONVERSATION_MAX_TURNS") == "1":
+        return {}
     try:
         context = json.loads((RUNTIME / 'context.json').read_text())
         return context if isinstance(context, dict) and time.time() - context.get('time', 0) < 600 else {}

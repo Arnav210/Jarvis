@@ -53,7 +53,7 @@ class CommandSpeaker:
             return
         self.result = result
         speaker = fields[3]
-        if speaker not in SPEAKER_COLORS:
+        if speaker not in SPEAKER_COLORS or float(fields[1]) < 0.70:
             return
         try:
             # An open pipe keeps the LED helper running through capture and reply.
@@ -68,14 +68,9 @@ class CommandSpeaker:
 
     def finish_prediction(self, audio_path):
         self.poll()
-        if not self.result and self.worker is None:
-            self.start(audio_path)
-        if self.worker is not None:
-            try:
-                self.worker.wait(timeout=0.75)
-            except subprocess.TimeoutExpired:
-                self.stop_worker()
-            self.poll()
+        # The listener identifies the complete command alongside transcription.
+        # A preview only controls early lighting.
+        self.stop_worker()
         return self.result
 
     def light_is_active(self):

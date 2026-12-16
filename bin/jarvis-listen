@@ -71,11 +71,11 @@ else
   if [[ "${JARVIS_MANUAL_TRIGGER:-0}" != 1 ]]; then
     result=$(( RANDOM % 3 ))
     if [ $result -eq 0 ]; then
-      "$speak" "At your service, sir."
+      "$speak" "At your service."
     elif [ $result -eq 1 ]; then
-      "$speak" "What's the agenda at hand, sir?"
+      "$speak" "What's the agenda at hand?"
     else
-      "$speak" "How may I be of help, sir?"
+      "$speak" "How may I be of help?"
     fi
   fi
   printf 'Listening for %s seconds...\n' "$listen_seconds"
@@ -100,9 +100,18 @@ else
   fi
 fi
 
+# Re-evaluate every turn, including an interrupted reply, on the full clip.
+speaker_pid=""
+if [[ -x "$speaker_python" && -f "$speaker_tool" ]]; then
+  timeout --kill-after=0.3s "${JARVIS_SPEAKER_TIMEOUT:-5s}" "$speaker_python" "$speaker_tool" identify --response-color "$command_audio" > "$work_dir/match" 2>/dev/null &
+  speaker_pid=$!
+fi
 printf 'Transcribing with warm local STT...\n'
 transcript=""
-if command -v curl >/dev/null 2>&1 && transcript=$(
+if [[ -n "${JARVIS_INTERRUPT_TEXT:-}" ]]; then
+  transcript="$JARVIS_INTERRUPT_TEXT"
+  unset JARVIS_INTERRUPT_TEXT
+elif command -v curl >/dev/null 2>&1 && transcript=$(
   curl --silent --show-error --fail --max-time 30 \
     -F "file=@${command_audio};type=audio/wav" \
     -F "language=en" \
@@ -141,9 +150,9 @@ speaker="Unknown"
 speaker_score="0.000"
 speaker_margin="0.000"
 response_led_speaker=""
-speaker_result="${JARVIS_EARLY_SPEAKER_RESULT:-}"
-if [[ -z "$speaker_result" && -x "$speaker_python" && -f "$speaker_tool" ]]; then
-  speaker_result=$("$speaker_python" "$speaker_tool" identify --response-color "$command_audio" 2>/dev/null || true)
+speaker_result=""
+if [[ -n "$speaker_pid" ]] && wait "$speaker_pid"; then
+  speaker_result=$(<"$work_dir/match")
 fi
 if [[ "$speaker_result" == *"|"* ]]; then
   IFS='|' read -r speaker speaker_score speaker_margin response_led_speaker <<< "$speaker_result"
@@ -154,6 +163,6 @@ fi
 
 printf 'Speaker: %s (similarity %s, margin %s)\n' \
   "$speaker" "$speaker_score" "$speaker_margin"
-JARVIS_SPEAKER="$speaker" JARVIS_SPEAKER_SCORE="$speaker_score" \
+JARVIS_MANUAL_CONTEXT="$work_dir" JARVIS_SPEAKER="$speaker" JARVIS_SPEAKER_SCORE="$speaker_score" \
   JARVIS_SPEAKER_MARGIN="$speaker_margin" JARVIS_RESPONSE_LED_SPEAKER="$response_led_speaker" \
   python3 "$router" "$transcript"

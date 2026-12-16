@@ -25,7 +25,9 @@ from datetime import datetime
 from pathlib import Path
 from jarvis.ui.jarvis_status import emit as status_emit
 from jarvis.ui.jarvis_status import attention as status_attention
-from jarvis.assistant.room_info import intent as room_info_intent, answer as room_info_answer
+from jarvis.assistant import personality, speaker_turn as voices
+from jarvis.assistant.room_info import intent as room_info_intent
+from jarvis.assistant.vision_answers import route as vision_reply, room_answer as room_info_answer
 from jarvis.assistant.mission_briefing import is_briefing_request, present as present_briefing
 from jarvis.assistant.mission_board import is_board_request, present as present_board
 from jarvis.ui.jarvis_ironman import is_request as is_ironman_request, run_show as run_ironman_show
@@ -39,7 +41,6 @@ CAMERA = HOME / ".local" / "bin" / "jarvis-camera"
 AI = PROJECT / "src/jarvis/assistant/jarvis_ai.py"
 SPOTIFY = PROJECT / "src/jarvis/music/jarvis_spotify.py"
 MASKS = PROJECT / "Masks"
-SPEAKER = os.environ.get("JARVIS_SPEAKER", "Unknown")
 
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local" / "state")) / "jarvis"
 STATE_FILE = STATE_DIR / "assistant.json"
@@ -57,16 +58,16 @@ END_SESSION_PATTERN = re.compile(
 
 JOKES = (
     "Why did the computer get cold? It left its Windows open.",
-    "I would tell you a UDP joke, but you might not get it.",
+    "I'd tell you a UDP joke, but you might not get it.",
     "There are 10 kinds of people: those who understand binary, and those who do not.",
     "My camera and I have a lot in common. We both need time to process things.",
 )
 
 MOTIVATION = (
-    "Small progress is still progress. Keep building.",
-    "You do not need the whole plan. You only need the next useful step.",
-    "Systems become impressive one reliable feature at a time.",
-    "Today is an excellent day to make the impossible slightly more operational.",
+    "Pick one thing you can finish in ten minutes. Start there.",
+    "What's the smallest version you could get working today?",
+    "Try the part you're least sure about first. Then you'll know what needs work.",
+    "A rough first draft is much easier to fix than a blank page.",
 )
 
 
@@ -97,16 +98,23 @@ def update_state(**updates: object) -> dict[str, object]:
 
 def remember_message(message: str) -> None:
     try:
-        update_state(last_message=message)
+        context = voices.folder()
+        if context:
+            (context/"last.txt").write_text(message,encoding="utf-8")
+        else:
+            update_state(last_message=message)
     except OSError as error:
         print(f"State error: {error}", file=sys.stderr)
 
 
 def speak(message: str, *, remember: bool = True) -> None:
-    status_emit("speaking", "Playing the response through the room speaker.", reply=message)
+    if remember:
+        original = message
+        message = voices.address(message)
+    status_emit("processing", "Preparing voice audio.", reply=message, model_pending="0")
     print(f"Jarvis: {message}", flush=True)
     if remember:
-        remember_message(message)
+        remember_message(original)
     try:
         result = run([str(SPEAK), message], timeout=120)
         if result.returncode:
@@ -123,21 +131,28 @@ def set_paused(paused: bool) -> None:
         update_state(paused=paused)
     except OSError as error:
         print(f"State error: {error}", file=sys.stderr)
-        speak("I could not change my listening state.", remember=False)
+        speak("I couldn't change that setting.", remember=False)
         return
     if paused:
         speak("Jarvis paused. Say Hey Jarvis, then resume Jarvis when you need me.", remember=False)
     else:
-        speak("Jarvis resumed and ready.", remember=False)
+        speak("I'm listening again.", remember=False)
 
 
 def repeat_last_message() -> None:
     status_emit("action", 'Retrieving the previous response.')
-    message = str(load_state().get("last_message", "")).strip()
+    context = voices.folder()
+    if context:
+        try:
+            message = (context/"last.txt").read_text(encoding="utf-8").strip()
+        except OSError:
+            message = ""
+    else:
+        message = str(load_state().get("last_message", "")).strip()
     if message:
         speak(message, remember=False)
     else:
-        speak("I do not have a previous message to repeat yet.", remember=False)
+        speak("I don't have a previous message to repeat yet.", remember=False)
 
 
 def set_audio_mode(mode: str) -> None:
@@ -147,7 +162,7 @@ def set_audio_mode(mode: str) -> None:
         result = run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1"])
         if result.returncode:
             print(result.stderr.strip() or "Could not mute the default audio sink.", file=sys.stderr)
-            speak("I could not mute the speakers.", remember=False)
+            speak("I couldn't mute the speakers.", remember=False)
             return
     elif mode == "normal":
         unmute = run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
@@ -155,7 +170,7 @@ def set_audio_mode(mode: str) -> None:
         if unmute.returncode or volume.returncode:
             details = unmute.stderr.strip() or volume.stderr.strip()
             print(details or "Could not restore the default audio sink.", file=sys.stderr)
-            speak("I could not fully restore normal audio.", remember=False)
+            speak("I couldn't restore all the audio settings.", remember=False)
             return
         speak("Normal mode restored. Speaker volume is twenty percent.", remember=False)
     else:
@@ -209,7 +224,7 @@ def ask_ai(transcript: str) -> str | None:
     if not response:
         status_attention("Local intelligence returned no response.")
     elif response.endswith('?') and re.match(r"^(?:which\b|what (?:specific|would you like|is your (?:current goal|intended))|(?:could|can) you (?:clarify|specify|provide)|please (?:clarify|specify))", response, re.IGNORECASE):
-        status_attention("Clarification requested. Say Hey Jarvis again to answer.")
+        status_attention("Waiting for clarification.")
     return response or None
 
 
@@ -219,14 +234,14 @@ def take_picture() -> None:
     try:
         result = run([str(CAMERA)], timeout=20)
     except (OSError, subprocess.TimeoutExpired) as error:
-        speak("I could not reach the camera.")
+        speak("I can't reach the camera right now.")
         print(f"Camera error: {error}", file=sys.stderr)
         return
 
     if result.returncode == 0:
         path = result.stdout.strip().splitlines()[-1]
         print(f"Captured: {path}")
-        speak("Picture captured. The vision system is processing it.")
+        speak("Got it. I'm analyzing the picture now.")
     else:
         print(result.stderr.strip(), file=sys.stderr)
         speak("The camera did not complete the picture.")
@@ -295,7 +310,7 @@ def scene_summary() -> None:
     run_folder = latest.resolve() if latest.exists() else MASKS
     combined = run_folder / "combined_overlay.png"
     if not combined.exists():
-        speak("I have not finished analyzing an image yet.")
+        speak("I don't have an image analysis yet.")
         return
 
     counts: Counter[str] = Counter()
@@ -352,11 +367,16 @@ def captains_log_command(command: str) -> None:
             speak(message or "Captain's log command complete.")
     except (OSError, subprocess.TimeoutExpired) as error:
         print(f"Captain's log error: {error}", file=sys.stderr)
-        speak("I could not complete that log command.")
+        speak("I couldn't finish that log request.")
 
 
 def route(transcript: str) -> None:
-    text = re.sub(r"[^a-z0-9' ]+", " ", transcript.lower())
+    with voices.turn():
+        _route(transcript)
+
+
+def _route(transcript: str) -> None:
+    text = re.sub(r"[^a-z0-9' ]+", " ", transcript.lower().replace("’", "'"))
     text = re.sub(r"\s+", " ", text).strip()
     status_emit("routing", "Matching the transcript to an available command.", transcript=transcript.strip())
     print(f"Heard: {transcript.strip()}", flush=True)
@@ -371,7 +391,7 @@ def route(transcript: str) -> None:
 
     if not text or text in {"blank audio", "silence"}:
         status_attention("No clear command heard. Say Hey Jarvis and try again.")
-        speak("I did not hear a command. Please try again.")
+        speak("I missed that. Could you say it again?")
     elif resume_requested:
         set_paused(False)
     elif pause_requested:
@@ -380,8 +400,16 @@ def route(transcript: str) -> None:
         captains_log_command("stop")
     elif bool(state.get("paused", False)):
         print("Jarvis is paused; command ignored. Say 'resume Jarvis' after the wake word.")
+    elif re.fullmatch(r"(?:hey )?(?:jarvis )?(?:please )?(?:that's not my name|that is not my name|don't call me that|do not call me that|don't use my name|stop using my name)", text):
+        voices.corrected()
+        speak("Sorry, I'll leave names out.",remember=False)
+    elif (social := personality.small_talk(text, JOKES)) is not None:
+        speak(social)
+    elif (visual := vision_reply(transcript)) is not None:
+        status_emit("action", "Answering from local vision.")
+        speak(visual)
     elif (room_request := room_info_intent(transcript)) is not None:
-        status_emit("action", "Reading saved room observations from the dashboard.")
+        status_emit("action", "Checking local room observations.")
         speak(room_info_answer(room_request))
     elif is_briefing_request(text):
         present_briefing(speak, status_emit)
@@ -396,7 +424,7 @@ def route(transcript: str) -> None:
         run_ironman_show()
     elif re.fullmatch(r"(?:hey )?(?:jarvis )?daddy(?:'?s| s| is) home", text):
         status_emit(welcome_glow_started=str(time.time()))
-        speak("Welcome home, sir. I see subtle entrances are still beneath you.")
+        speak("Welcome home.")
     elif re.fullmatch(r"(?:hey )?(?:jarvis )?(?:begin|start) (?:a |the )?(?:(?:captain'?s|captain s|personal) )?log", text):
         captains_log_command("start")
     elif re.fullmatch(r"(?:hey )?(?:jarvis )?(?:captain'?s log status|log status)", text):
@@ -420,7 +448,7 @@ def route(transcript: str) -> None:
     elif re.fullmatch(r"(?:hey )?(?:jarvis )?(?:(?:can|could|would) you )?(?:please )?(?:play|start|run|activate|show(?: me)?) (?:(?:a|the) )?(?:halloween|spooky)(?: (?:show|animation|mode))?(?: please)?", text):
         from jarvis.ui.jarvis_halloween import run_show
         if run_show():
-            speak("Happy Halloween, sir.")
+            speak("Happy Halloween.")
     elif re.search(r"\b(?:what(?:'s| is) playing|what song is (?:this|playing)|now playing)\b", text):
         spotify_command("now-playing")
     elif re.search(r"\b(?:pause|stop) (?:the )?(?:music|song|spotify)\b", text):
@@ -436,60 +464,38 @@ def route(transcript: str) -> None:
         if query:
             spotify_command("play", query)
         else:
-            speak("Tell me which song or artist to play.")
+            speak("Which song or artist?")
     elif CANCEL_PATTERN.search(text):
         print("Cancellation acknowledged.")
     elif END_SESSION_PATTERN.search(text):
-        speak("Understood. I'll wait for you to call me again.")
-    elif re.search(r"\b(who am i|do you recognize me|who is speaking)\b", text):
-        if SPEAKER == "Unknown":
-            speak("I cannot confidently identify this speaker yet.")
+        speak("Goodbye." if "bye" in text else "All right.")
+    elif re.fullmatch(r"(?:hey )?(?:jarvis )?(?:please )?(?:who am i|do you recognize me|who is speaking|who's speaking|what's my name|what is my name|do you know my name|say my name|who are you talking to)(?: jarvis)?", text):
+        who = voices.name()
+        if who:
+            voices.mark_addressed()
+            speak(f"You sound like {who}.",remember=False)
         else:
-            speak(f"You are {SPEAKER}.")
+            speak("I'm not sure who's speaking.",remember=False)
     elif re.search(r"\b(take|capture|snap)\b.*\b(picture|photo|image)\b", text):
         take_picture()
     elif re.search(r"\b(system status|status report|how are (?:the )?systems|systems? online)\b", text):
         system_status()
     elif re.search(r"\b(what do you see|what can you see|describe (?:the )?(?:scene|image)|scene summary)\b", text):
         scene_summary()
-    elif re.search(r"\b(tell me a joke|make me laugh|joke)\b", text):
-        speak(secrets.choice(JOKES))
     elif re.search(r"\b(flip (?:a |the )?coin|coin flip|heads or tails)\b", text):
-        speak(f"The result is {secrets.choice(('heads', 'tails'))}.")
+        speak(f"{secrets.choice(('Heads', 'Tails'))}.")
     elif re.search(r"\b(roll (?:a |the )?(?:die|dice)|dice roll)\b", text):
         speak(f"You rolled a {secrets.randbelow(6) + 1}.")
     elif re.search(r"\b(motivate me|inspire me|motivation)\b", text):
-        speak(secrets.choice(MOTIVATION))
-    elif re.search(r"\b(who are you|what are you)\b", text):
-        speak("I am Jarvis, your locally operated voice and vision assistant. Still under construction, but already rather useful.")
-    elif re.search(r"\b(how are you|how do you feel)\b", text):
-        speak("All systems nominal. I am feeling exceptionally well compiled.")
-    elif re.search(r"\b(open the pod bay doors|open pod bay doors)\b", text):
-        speak("I'm sorry, but I cannot do that. Wrong assistant. I can take a picture, though.")
+        speak(personality.choose(MOTIVATION, personality.previous()))
     elif re.search(r"\b(intruder alert|sound the alarm|red alert)\b", text):
         sound_alarm()
-    elif re.search(r"\b(party mode|activate party mode)\b", text):
-        speak("Party mode activated. Lighting and music modules remain suspiciously absent.")
-    elif re.search(r"\b(good morning)\b", text):
-        greeting = f"Good morning, {SPEAKER}." if SPEAKER != "Unknown" else "Good morning."
-        speak(f"{greeting} Jarvis is online. Let us make today productive.")
-    elif re.search(r"\b(good afternoon)\b", text):
-        speak("Good afternoon. Jarvis is online and ready.")
-    elif re.search(r"\b(good evening)\b", text):
-        speak("Good evening. All systems are standing by.")
-    elif re.search(r"\b(what can you do|help|commands)\b", text):
-        speak("I can report the latest recorded people count, today's peak occupancy and busiest observation, the last capture time, and how many captures were analyzed today. I can also give the daily mission briefing, read the top priorities from the mission board, answer questions, inspect folder sizes and free disk space, find files, check memory and CPU load, report service status, use the camera, open the latest saved or masked image, play a Halloween ASCII show, control Spotify, repeat my last message, and switch audio modes.")
-    elif re.search(r"\b(hello|hi|good morning|good afternoon|good evening)\b", text):
-        greeting = f"Hello, {SPEAKER}." if SPEAKER != "Unknown" else "Hello."
-        speak(f"{greeting} Jarvis is online and ready.")
-    elif re.search(r"\b(thank you|thanks)\b", text):
-        speak("You're welcome.")
     else:
         response = ask_ai(transcript)
         if response:
             speak(response)
         else:
-            speak(f"I heard {transcript.strip()}, but my local intelligence is unavailable right now.")
+            speak("I'm having trouble connecting right now.")
 
 
 if __name__ == "__main__":

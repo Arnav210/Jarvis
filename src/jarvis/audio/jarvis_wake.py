@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Continuously detect 'Hey Jarvis', then run a bounded conversation session."""
+"""Continuously detect 'Hey Jarvis', then run a conversation session."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ import time
 import wave
 from collections import deque
 from contextlib import closing
+from itertools import count
 from pathlib import Path
 from jarvis.ui.jarvis_status import emit as status_emit, runtime as status_runtime, open_window as open_status_window, attention as status_attention
 
@@ -38,6 +39,7 @@ from openwakeword.model import Model
 
 PROJECT = Path.home() / "Jarvis"
 LISTEN_COMMAND = Path.home() / ".local" / "bin" / "jarvis-listen"
+SIMPLE_VOICE = os.getenv("JARVIS_SIMPLE_VOICE") == "1"
 BARGE_IN_COMMAND = PROJECT / "src/jarvis/audio/jarvis_bargein.py"
 CANCEL_EXIT_STATUS = 10
 MIC_DEVICE = os.environ.get("JARVIS_MIC_DEVICE", "pipewire")
@@ -53,10 +55,13 @@ COMMAND_START_TIMEOUT = float(os.environ.get("JARVIS_COMMAND_START_TIMEOUT", "2"
 COMMAND_SILENCE_SECONDS = float(os.environ.get("JARVIS_COMMAND_SILENCE_SECONDS", "0.8"))
 COMMAND_RMS_THRESHOLD = float(os.environ.get("JARVIS_COMMAND_RMS_THRESHOLD", "450"))
 FOLLOW_UP_WAIT_SECONDS = float(os.environ.get("JARVIS_FOLLOW_UP_WAIT_SECONDS", "5"))
-CONVERSATION_MAX_TURNS = max(1, int(os.environ.get("JARVIS_CONVERSATION_MAX_TURNS", "4")))
+# Zero keeps the session open while the user keeps replying.
+CONVERSATION_MAX_TURNS = int(os.environ.get("JARVIS_CONVERSATION_MAX_TURNS", "4"))
+if CONVERSATION_MAX_TURNS < 0:
+    CONVERSATION_MAX_TURNS = 1
 END_SESSION_PATTERN = re.compile(
     r"\b(?:that's all|that is all|goodbye|bye jarvis|end (?:the )?conversation|"
-    r"stop listening|no thanks|nothing else|pause jarvis|jarvis pause|go to sleep jarvis)\b"
+    r"stop listening|no thanks|nothing else|never mind|stop responding|pause jarvis|jarvis pause|go to sleep jarvis)\b"
 )
 
 running = True
@@ -154,13 +159,15 @@ def capture_command(
     voiced_frames = 0
     speech_seen = False
     silent_frame_count = 0
-    deadline = time.monotonic() + 10.0
-    capture_window = min(10.0, COMMAND_MAX_SECONDS + (start_timeout if require_speech else 0))
-    max_frames = max(1, int(capture_window * 16000 / FRAME_SAMPLES))
-    command_max_frames = max(1, int(COMMAND_MAX_SECONDS * 16000 / FRAME_SAMPLES))
+    # Give speech its own budget after onset, including late follow-ups.
+    command_window = min(15.0, max(0.08, COMMAND_MAX_SECONDS))
+    deadline = time.monotonic() + start_timeout
+    command_max_frames = max(1, int(command_window * 16000 / FRAME_SAMPLES))
+    max_frames = command_max_frames + int(start_timeout * 16000 / FRAME_SAMPLES)
     minimum_frames = max(1, int(COMMAND_MIN_SECONDS * 16000 / FRAME_SAMPLES))
     start_timeout_frames = max(1, int(start_timeout * 16000 / FRAME_SAMPLES))
-    silence_frames_needed = max(1, int(COMMAND_SILENCE_SECONDS * 16000 / FRAME_SAMPLES))
+    silence_frames_needed = max(1, int(np.ceil(COMMAND_SILENCE_SECONDS * 16000 / FRAME_SAMPLES)))
+    pause_frames = silence_frames_needed
 
     meter = MicMeter(threshold=COMMAND_RMS_THRESHOLD)
     meter.start()
@@ -178,7 +185,15 @@ def capture_command(
             meter.feed(raw)
             voiced = rms >= COMMAND_RMS_THRESHOLD
             if voiced:
-                if require_speech and not speech_seen and direction_tracker is not None:
+                if not speech_seen:
+                    deadline = time.monotonic() + command_window
+                elif silent_frame_count >= 5:
+                    # After a hesitation of at least 400 ms, allow two more frames.
+                    pause_frames = silence_frames_needed + 2
+                if require_speech and not speech_seen:
+                    # Keep 400 ms of onset, not the whole wait. A late reply gets
+                    # the same command window and speaker preview as an early one.
+                    frames = frames[-6:]
                     status_emit(
                         'listening', 'Follow-up speech detected.', result='running',
                         wake_direction='pending',
@@ -200,7 +215,7 @@ def capture_command(
                     status_emit(wake_direction=angle)
 
             if new_frame_count >= minimum_frames:
-                if speech_seen and silent_frame_count >= silence_frames_needed:
+                if speech_seen and silent_frame_count >= pause_frames:
                     break
                 if speech_seen and speech_frame_count >= command_max_frames:
                     break
@@ -212,7 +227,7 @@ def capture_command(
             log('Command recording paused from console')
             return None
 
-        if require_speech and not speech_seen:
+        if require_speech and voiced_frames < 2:
             audio_path.unlink(missing_ok=True)
             log("No follow-up heard; conversation session ended")
             return None
@@ -272,12 +287,15 @@ def stop_process_group(process: subprocess.Popen[object]) -> None:
 
 
 def normalize_transcript(text: str) -> str:
-    text = re.sub(r"[^a-z0-9' ]+", " ", text.lower())
+    text = re.sub(r"[^a-z0-9' ]+", " ", text.lower().replace("’", "'"))
     return re.sub(r"\s+", " ", text).strip()
 
 
 def is_end_session_phrase(text: str) -> bool:
-    return bool(END_SESSION_PATTERN.search(normalize_transcript(text)))
+    normalized = normalize_transcript(text)
+    return normalized in {"", "blank audio", "silence", "bye", "cancel", "jarvis stop"} or bool(
+        END_SESSION_PATTERN.search(normalized)
+    )
 
 
 def capture_follow_up(speaker: CommandSpeaker, direction: VoiceDirection) -> Path | None:
@@ -287,6 +305,8 @@ def capture_follow_up(speaker: CommandSpeaker, direction: VoiceDirection) -> Pat
         log("Follow-up microphone stream could not be opened")
         stop_recorder()
         return None
+    status_emit("listening", f"Listening for a follow-up for {FOLLOW_UP_WAIT_SECONDS:g}s.",
+                result="running", wake_direction="pending", speaker="Pending")
     log(f"Waiting up to {FOLLOW_UP_WAIT_SECONDS:.1f}s for a follow-up")
     try:
         return capture_command(
@@ -303,7 +323,8 @@ def capture_follow_up(speaker: CommandSpeaker, direction: VoiceDirection) -> Pat
 
 
 def run_command_cycle(
-    audio_path: Path, speaker: CommandSpeaker, wake_direction: int | str | None = None
+    audio_path: Path, speaker: CommandSpeaker, wake_direction: int | str | None = None,
+    interrupt_dir: Path | None = None,
 ) -> tuple[str, str]:
     stop_recorder()
     runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
@@ -315,6 +336,16 @@ def run_command_cycle(
     os.close(descriptor)
     transcript_path = Path(transcript_name)
     environment = os.environ.copy()
+    if SIMPLE_VOICE:
+        environment.pop("JARVIS_INTERRUPT_DIR", None)
+    elif interrupt_dir is not None:
+        environment["JARVIS_INTERRUPT_DIR"] = str(interrupt_dir)
+        (interrupt_dir / "playing").unlink(missing_ok=True)
+        if audio_path == interrupt_dir / "next.wav":
+            # Transcription already happened while playback was paused.
+            environment["JARVIS_INTERRUPT_TEXT"] = (interrupt_dir / "next.txt").read_text()
+            (interrupt_dir / "next.txt").unlink()
+            audio_path = audio_path.rename(interrupt_dir / "current.wav")
     environment["JARVIS_MIC_DEVICE"] = MIC_DEVICE
     environment["JARVIS_AUDIO_FILE"] = str(audio_path)
     environment["JARVIS_TRANSCRIPT_FILE"] = str(transcript_path)
@@ -334,7 +365,7 @@ def run_command_cycle(
             env=environment,
             start_new_session=True,
         )
-        if BARGE_IN_COMMAND.is_file():
+        if not SIMPLE_VOICE and BARGE_IN_COMMAND.is_file():
             barge_in = subprocess.Popen(
                 [sys.executable, str(BARGE_IN_COMMAND)],
                 env=environment,
@@ -354,6 +385,9 @@ def run_command_cycle(
                 log("Command cycle stopped with wake service")
                 break
 
+            if barge_in is not None and interrupt_dir and (interrupt_dir / "playing").exists():
+                stop_process(barge_in)
+                barge_in = None
             if barge_in is not None and barge_in.poll() is not None:
                 if barge_in.returncode == CANCEL_EXIT_STATUS:
                     log("Barge-in cancellation detected")
@@ -387,10 +421,25 @@ def run_command_cycle(
 
 
 def run_conversation(model: Model, pre_roll: tuple[bytes, ...]) -> None:
-    for turn in range(1, CONVERSATION_MAX_TURNS + 1):
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+    with tempfile.TemporaryDirectory(prefix="jarvis-turn-", dir=runtime) as folder:
+        conversation_turns(pre_roll, Path(folder))
+
+    if hasattr(model, "reset"):
+        model.reset()
+    time.sleep(COOLDOWN_SECONDS)
+
+
+def conversation_turns(pre_roll: tuple[bytes, ...], folder: Path) -> None:
+    session = generation()
+    for turn in ((1,) if SIMPLE_VOICE else count(1)):
+        if not running or listening_paused() or generation() != session or manual_active():
+            break
         with closing(CommandSpeaker(PROJECT)) as speaker:
             with VoiceDirection(PROJECT, wake_detected=turn == 1) as direction:
-                if turn == 1:
+                if (folder / "next.wav").is_file():
+                    audio_path = folder / "next.wav"
+                elif turn == 1:
                     audio_path = capture_command(
                         recorder.stdout, pre_roll, speaker, direction_tracker=direction
                     )
@@ -398,23 +447,31 @@ def run_conversation(model: Model, pre_roll: tuple[bytes, ...]) -> None:
                     audio_path = capture_follow_up(speaker, direction)
             if audio_path is None:
                 break
-            if not running:
+            if not running or listening_paused() or generation() != session:
                 audio_path.unlink(missing_ok=True)
                 break
             angle = 'pending' if direction.angle is None else direction.angle
-            outcome, transcript = run_command_cycle(audio_path, speaker, angle)
+            outcome, transcript = run_command_cycle(audio_path, speaker, angle, folder)
         if not running or outcome != "completed":
             break
+        action_file = folder / "action"
+        if action_file.exists():
+            action = action_file.read_text()
+            action_file.unlink()
+            log(f"Speech interruption: {action}")
+            if action == "stop":
+                break
+            if action in {"redirect", "wait"} and not (CONVERSATION_MAX_TURNS and turn >= CONVERSATION_MAX_TURNS):
+                continue
         if is_end_session_phrase(transcript):
             log("Conversation ended by spoken phrase")
             break
-    else:
-        log(f"Conversation reached the {CONVERSATION_MAX_TURNS}-turn limit")
+        if CONVERSATION_MAX_TURNS and turn >= CONVERSATION_MAX_TURNS:
+            log(f"Conversation reached the {CONVERSATION_MAX_TURNS}-turn limit")
+            break
 
-    if hasattr(model, "reset"):
-        model.reset()
-    time.sleep(COOLDOWN_SECONDS)
-
+    if running and not listening_paused() and generation() == session and not manual_active():
+        status_emit("standby", "Conversation ended. Say Hey Jarvis to start again.", result="idle")
 
 def main() -> int:
     global recorder
@@ -428,7 +485,7 @@ def main() -> int:
     model = load_model()
     try:
         os.environ['JARVIS_STATUS_FILE'] = str(status_runtime() / 'state.json')
-        status_emit('standby', 'Wake listener ready. Say Hey Jarvis for one command.', result='idle')
+        status_emit('standby', 'Wake listener ready. Say Hey Jarvis to start a conversation.', result='idle')
     except OSError:
         pass
     log(f"Wake listener ready on {MIC_DEVICE}; threshold={THRESHOLD:.2f}")
@@ -457,7 +514,7 @@ def main() -> int:
             if score >= THRESHOLD and not manual_active():
                 log(f"Hey Jarvis detected (confidence {score:.2f})")
                 status_emit(
-                    'listening', 'Wake phrase detected. Listening for one command.',
+                    'listening', 'Wake phrase detected. Listening.',
                     result='running', started=str(time.time()), transcript='', reply='',
                     speaker='Pending', attention='', wake_direction='pending',
                 )

@@ -130,6 +130,33 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(data['detections'][0]['number'], 1)
         self.assertTrue(all(d['mask_available'] for d in data['detections']))
 
+    def test_outline_follows_mask_so_the_depth_checker_can_highlight_it(self):
+        # An L-shaped mask: the outline must trace the L, not the bounding box.
+        mask = Image.new('L', (100, 80))
+        mask.paste(255, (20, 25, 35, 70))
+        mask.paste(255, (20, 55, 80, 70))
+        mask.save(self.run / 'raw_masks/person_0.png')
+        self.manifest['detections'][0]['box'] = [20, 25, 80, 70]
+        self.save_manifest()
+        detection = server.get_detections('synthetic')['detections'][0]
+        self.assertEqual(len(detection['outline']), 1)
+        points = [tuple(point) for point in detection['outline'][0]]
+        self.assertTrue(5 <= len(points) <= 8, points)
+        self.assertIn((20, 25), points)
+        self.assertIn((79, 69), points)
+        # Every corner lies on the L itself; the empty top-right of the box is never traced.
+        self.assertTrue(all(mask.getpixel((min(x, 99), min(y, 79))) for x, y in points), points)
+        self.assertNotIn((79, 25), points)
+        # Existing fields are unchanged.
+        self.assertEqual(set(detection), {'id', 'category', 'number', 'score', 'box', 'mask_available', 'outline'})
+
+    def test_missing_or_mismatched_mask_has_no_outline(self):
+        (self.run / 'raw_masks/person_0.png').unlink()
+        Image.new('L', (10, 10), 255).save(self.run / 'raw_masks/phone_0.png')
+        detections = server.get_detections('synthetic')['detections']
+        self.assertEqual([d['outline'] for d in detections], [None, None])
+        self.assertEqual(detections[0]['box'], [0.0, 0.0, 48.0, 78.0])
+
     def test_hit_uses_mask_pixels_instead_of_bounding_box(self):
         self.assertEqual(server.hit_detection('synthetic', 49, 79, None)['selected_id'], 0)
         mask = Image.open(self.run / 'raw_masks/person_0.png').convert('L')

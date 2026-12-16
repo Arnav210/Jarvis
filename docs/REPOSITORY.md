@@ -17,8 +17,12 @@ or runtime state. Keep a separate private backup of irreplaceable recordings and
 `sam3/`, `whisper.cpp/`, and `Depth-Anything-3/` are excluded.
 For `Jarvis-Web/`, only `frontend/index.html`, `frontend/app.js`,
 `frontend/style.css`, `backend/server.py`, `tests/test_history.py`, and
-`tests/test_masks.py` are explicitly included. All other website files remain
-excluded, including backups, tools, credentials, logs, and generated data.
+`tests/test_masks.py` are explicitly included, together with the face-privacy,
+live-view, and onboarding files listed in `.gitignore` and in
+`WEB_SOURCE_PATHS` of `tools/check_repository.py` (update both when adding a
+website file). All other website files remain excluded, including backups,
+tools, credentials, logs, and generated data. Per-browser training records
+are runtime state outside the checkout; see `ONBOARDING.md`.
 The website reads private captures and masks at runtime; those assets are never
 part of the source repository.
 Old editor backups and the stray diagnostic text file are preserved under ignored `archive/`.

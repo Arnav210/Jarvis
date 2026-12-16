@@ -18,7 +18,7 @@ let currentRuns = [], selectedFolder = null, viewMode = 'original', followLatest
 let capturesConnected = false, monitorConnected = false, changesOnly = false;
 let monitorLoading = false;
 let inspectionKey='',inspectionData=null,inspectionLoading=false,inspectionError='',selectedObjectId=null,inspectionTicket=0,hitTicket=0,overlapIds=[],inspectorSignature='';
-let gapDetectionIds=[],gapResult=null,gapError='',gapPending=false,gapTicket=0;
+let gapDetectionIds=[],gapResult=null,gapError='',gapPending=false,gapTicket=0,gapHoverId=null;
 let captureRequest = 0;
 let lastMonitorCheck = null, monitorStateAvailable = false, failedImage = null;
 let configuredMaskCategories = [], maskSourceAvailable = false;
@@ -206,11 +206,11 @@ function renderGapTool() {
   status.dataset.error=String(!!gapError);
   if(gapPending)status.textContent='Calculating the visible 3D surface separation…';
   else if(gapError)status.textContent=gapError;
-  else if(gapResult){
-    const amount=gapResult.gap_m>=1?`${gapResult.gap_m.toFixed(2)} m`:`${(gapResult.gap_m*100).toFixed(1)} cm`;
-    status.textContent=`Estimated surface gap: ${amount} · assumes ${gapResult.diagonal_fov_degrees}° diagonal FOV.`;
-  }else status.textContent=`${gapDetectionIds.length} of 2 objects selected.`;
+  else if(gapResult)status.textContent=`Estimated surface gap: ${gapAmount(gapResult.gap_m)} · assumes ${gapResult.diagonal_fov_degrees}° diagonal FOV.`;
+  else status.textContent=`${gapDetectionIds.length} of 2 objects selected.`;
+  renderDepthOverlay();
 }
+function gapAmount(meters) {return meters>=1?`${meters.toFixed(2)} m`:`${(meters*100).toFixed(1)} cm`;}
 
 function toggleGapObject(id) {
   const items=inspectionData?.run_id===selectedRun()?.folder?inspectionData.detections:[];
@@ -225,7 +225,9 @@ async function measureGap() {
   const ticket=++gapTicket;gapPending=true;gapError='';gapResult=null;renderGapTool();
   try{
     const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(60000)});
-    const data=await response.json();
+    let data;
+    try{data=await response.json();}
+    catch{throw Error(`Depth service returned a non-JSON response (HTTP ${response.status}).`);}
     if(!response.ok)throw Error(data.detail||'The surface gap could not be measured.');
     if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
     gapResult=data;
@@ -251,6 +253,10 @@ function renderDepthChecker() {
   for(const item of items){
     const button=el('button','depth-object-choice',`${item.category.replaceAll('_',' ')} ${item.number}`);
     button.type='button';button.dataset.depthObjectId=String(item.id);button.setAttribute('aria-pressed',String(gapDetectionIds.includes(item.id)));
+    // data-pick gives the button the same color as its outline in the photo.
+    const pick=gapDetectionIds.indexOf(item.id)+1;if(pick)button.dataset.pick=String(pick);
+    button.onmouseenter=button.onfocus=()=>{gapHoverId=item.id;renderDepthOverlay();};
+    button.onmouseleave=button.onblur=()=>{if(gapHoverId===item.id){gapHoverId=null;renderDepthOverlay();}};
     button.onclick=()=>toggleGapObject(item.id);list.append(button);
   }
   if(focused)Array.from(list.querySelectorAll('button[data-depth-object-id]')).find(button=>button.dataset.depthObjectId===focused)?.focus({preventScroll:true});
@@ -259,6 +265,55 @@ function renderDepthChecker() {
   $('gap-clear').hidden=!gapDetectionIds.length;
   renderGapTool();
 }
+
+// Draws the picked pair over the depth checker photo. Coordinates are picture pixels from
+// /api/detections, so the SVG viewBox lines up with the photo at any size.
+function detectionPath(item) {
+  const [x0,y0,x1,y1]=item.box;
+  const shapes=Array.isArray(item.outline)&&item.outline.length?item.outline:[[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]];
+  return shapes.map(points=>'M'+points.map(([x,y])=>`${x} ${y}`).join('L')+'Z').join('');
+}
+function boxCenter(item) {return [(item.box[0]+item.box[2])/2,(item.box[1]+item.box[3])/2];}
+function renderDepthOverlay() {
+  const svg=$('depth-overlay'),image=$('depth-checker-image'),run=selectedRun();
+  const data=inspectionData?.run_id===run?.folder?inspectionData:null;
+  svg.replaceChildren();
+  // Only draw once this capture's photo has loaded, so outlines never sit on the previous photo.
+  const rect=image.getBoundingClientRect(),scale=data?Math.min(rect.width/data.width,rect.height/data.height):0;
+  const ready=data&&!image.hidden&&image.complete&&image.naturalWidth>0&&scale>0&&Math.abs(image.naturalWidth/image.naturalHeight-data.width/data.height)<.01;
+  svg.toggleAttribute('hidden',!ready);
+  if(!ready)return;
+  svg.setAttribute('viewBox',`0 0 ${data.width} ${data.height}`);
+  const px=1/scale; // one screen pixel in picture pixels: keeps labels the same size on screen
+  const byId=new Map(data.detections.map(item=>[item.id,item]));
+  const picks=gapDetectionIds.map(id=>byId.get(id)).filter(Boolean);
+  const hover=gapDetectionIds.includes(gapHoverId)?null:byId.get(gapHoverId);
+  if(picks.length){
+    const cutout=svgNode('mask',{id:'depth-pick-cutout'}),defs=svgNode('defs');
+    cutout.append(svgNode('rect',{width:data.width,height:data.height,fill:'white'}),...picks.map(item=>svgNode('path',{d:detectionPath(item),fill:'black'})));
+    defs.append(cutout);
+    svg.append(defs,svgNode('rect',{class:'depth-dim',width:data.width,height:data.height,mask:'url(#depth-pick-cutout)'}));
+  }
+  if(hover)svg.append(svgNode('path',{class:'depth-hover',d:detectionPath(hover)}));
+  const [start,end]=picks.map(boxCenter);
+  if(end)svg.append(svgNode('line',{class:'depth-link'+(gapResult?' measured':''),x1:start[0],y1:start[1],x2:end[0],y2:end[1]}));
+  picks.forEach((item,index)=>{
+    const group=svgNode('g',{class:`depth-pick pick-${index+1}`}),d=detectionPath(item),r=11*px;
+    const x=Math.min(Math.max((item.box[0]+item.box[2])/2,r),data.width-r);
+    const above=item.box[1]-r-4*px,y=above>=r?above:item.box[1]+r+4*px;
+    group.append(svgNode('path',{class:'depth-pick-glow',d}),svgNode('path',{class:'depth-pick-outline',d}),
+      svgNode('circle',{class:'depth-bubble',cx:x,cy:y,r}),svgNode('text',{class:'depth-bubble-text',x,y,'font-size':12*px},String(item.number)));
+    svg.append(group);
+  });
+  if(end&&gapResult){
+    const label=gapAmount(gapResult.gap_m),x=(start[0]+end[0])/2,y=(start[1]+end[1])/2;
+    const width=(label.length*8+14)*px,height=22*px,tag=svgNode('g',{class:'depth-distance'});
+    tag.append(svgNode('rect',{x:x-width/2,y:y-height/2,width,height,rx:4*px}),svgNode('text',{x,y,'font-size':13*px},label));
+    svg.append(tag);
+  }
+}
+$('depth-checker-image').addEventListener('load',renderDepthOverlay);
+if('ResizeObserver' in window)new ResizeObserver(()=>renderDepthOverlay()).observe($('depth-checker-image'));
 
 async function selectDepthObjectAt(event) {
   const run=selectedRun(),data=inspectionData;
@@ -728,5 +783,10 @@ $('live-stop').onclick=()=>stopLiveView('Live view stopped. Start it again whene
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&liveController)stopLiveView('Live view stopped while this tab was hidden.');});
 window.addEventListener('pagehide',()=>stopLiveView());
 
+
+// The server gates every dashboard API on finished training. If this browser's
+// training record is reset or lost, return to training instead of showing blanks.
+async function checkTraining(){try{const response=await fetch('/api/onboarding/status',{cache:'no-store'});if(response.status===403){location.assign('/onboarding');return;}if(!response.ok)return;const status=await response.json();if(!status.unlocked)location.assign('/onboarding');}catch{}}
+setInterval(checkTraining,60000);
 
 renderDisplay();renderGallery();renderOccupancy();poll();setInterval(updateFreshness,30000);

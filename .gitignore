@@ -176,6 +176,39 @@ __pycache__/
 # Synthetic live-view tests only; camera frames are not stored.
 !/Jarvis-Web/tests/test_live_view.py
 
+# Training journey: source, drawn sample captures, and tests.
+# Per-browser training records live outside the checkout (XDG state).
+!/Jarvis-Web/backend/onboarding.py
+!/Jarvis-Web/backend/onboarding_admin.py
+!/Jarvis-Web/backend/onboarding_commands.py
+!/Jarvis-Web/backend/onboarding_fixtures.py
+!/Jarvis-Web/backend/onboarding_missions.py
+!/Jarvis-Web/backend/onboarding_store.py
+!/Jarvis-Web/frontend/onboarding.html
+!/Jarvis-Web/frontend/onboarding.js
+!/Jarvis-Web/frontend/onboarding.css
+!/Jarvis-Web/frontend/scss/
+!/Jarvis-Web/frontend/scss/onboarding.scss
+!/Jarvis-Web/frontend/scss/_theme-adapter.scss
+!/Jarvis-Web/frontend/scss/jarvis-onboarding.scss
+!/Jarvis-Web/frontend/scss/materials/
+!/Jarvis-Web/frontend/scss/materials/_main.scss
+!/Jarvis-Web/tests/onboarding_support.py
+!/Jarvis-Web/tests/test_onboarding.py
+!/Jarvis-Web/tests/test_onboarding_commands.py
+
+# Linux Lab: sandboxed training shell source, the vendored terminal (xterm.js,
+# MIT, pinned versions), and tests. Learner workspaces live outside the checkout.
+!/Jarvis-Web/frontend/vendor/
+!/Jarvis-Web/frontend/vendor/xterm/
+!/Jarvis-Web/backend/linux_lab.py
+!/Jarvis-Web/backend/linux_lab_workspace.py
+!/Jarvis-Web/frontend/vendor/xterm/xterm.js
+!/Jarvis-Web/frontend/vendor/xterm/xterm.css
+!/Jarvis-Web/frontend/vendor/xterm/addon-fit.js
+!/Jarvis-Web/frontend/vendor/xterm/LICENSE
+!/Jarvis-Web/frontend/vendor/xterm/README.md
+!/Jarvis-Web/tests/test_linux_lab.py
 # Mission board page; board data is cached privately in the user state directory.
 !/Jarvis-Web/frontend/board.html
 !/Jarvis-Web/frontend/board.js

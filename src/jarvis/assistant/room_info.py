@@ -6,7 +6,7 @@ import json
 import os
 import re
 from urllib.error import URLError
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
 DEFAULT_URL = 'http://100.116.50.193:8000'
@@ -34,10 +34,14 @@ def intent(transcript: str) -> str | None:
 
 
 def fetch_json(path: str) -> dict:
-    # The local assistant bypasses system HTTP proxies; no public login or tokens.
+    # The local assistant bypasses system HTTP proxies. The dashboard requires
+    # a signed-in learner, so this service sends the shared read-only token
+    # (JARVIS_WEB_SERVICE_TOKEN on the web server) when it is configured.
     url = os.environ.get('JARVIS_ROOM_API_URL', DEFAULT_URL).rstrip('/') + path
+    token = os.environ.get('JARVIS_ROOM_API_TOKEN', '')
+    target = Request(url, headers={'X-Jarvis-Service-Token': token}) if token else url
     try:
-        with build_opener(ProxyHandler({})).open(url, timeout=3) as response:
+        with build_opener(ProxyHandler({})).open(target, timeout=3) as response:
             raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise RoomDataError('Room response too large')

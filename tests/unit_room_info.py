@@ -123,6 +123,17 @@ class RoomInfoTests(unittest.TestCase):
             with self.assertRaises(room.RoomDataError):
                 room.fetch_json('/api/occupancy')
 
+    def test_configured_service_token_is_sent_to_the_gated_dashboard(self):
+        opener = unittest.mock.Mock()
+        opener.open.return_value = BytesIO(b'{"timezone":"UTC"}')
+        settings = {'JARVIS_ROOM_API_URL': 'http://127.0.0.1:8000', 'JARVIS_ROOM_API_TOKEN': 'synthetic-service-token-for-tests'}
+        with patch.object(room, 'build_opener', return_value=opener), patch.dict(room.os.environ, settings):
+            self.assertEqual(room.fetch_json('/api/capture-status'), {'timezone': 'UTC'})
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.full_url, 'http://127.0.0.1:8000/api/capture-status')
+        self.assertEqual(request.get_header('X-jarvis-service-token'), 'synthetic-service-token-for-tests')
+        self.assertEqual(opener.open.call_args.kwargs, {'timeout': 3})
+
     def test_real_router_uses_read_only_answer_before_generic_actions_or_ai(self):
         examples = [('How many people are in the room?', 'current'),
                     ("What was today's highest occupancy?", 'peak'),

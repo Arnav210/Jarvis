@@ -347,7 +347,8 @@ TOOL_GROUP_NAMES: dict[str, tuple[str, ...]] = {
 INTENT_SYSTEM = (
     "Classify the user's request for a local voice assistant. Reply with exactly "
     "one label: chat, time, system, computer, vision, camera, or audio. Use camera only "
-    "when the user asks to take a new picture; use vision for existing room "
+    "when the user asks to take a new picture; use time only for the current local "
+    "date or time; use vision for existing room "
     "analysis; use system for Jarvis service health; use computer for filesystem, storage, RAM, CPU, and computer inspection questions."
 )
 FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -377,14 +378,37 @@ FAST_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    (
-        "time",
-        re.compile(
-            r"\btime is it\b|\bwhat (?:is (?:the |our )?)?time ?zone\b|\bwhat weekday is it\b|\bwhat day is it\b|\bwhat(?:'s| is) today's date\b"
-            r"|\b(?:what(?:'s| is) (?:the )?|current |local |tell me the )(?:time|date|day)\b",
-            re.IGNORECASE,
-        ),
-    ),
+)
+
+CLOCK_SUBJECT = (
+    r"(?:(?:the |our )?(?:(?:current|local|exact) )?"
+    r"(?:time and date|date and time|time|date|day(?: of the week)?)|today'?s date)"
+)
+CLOCK_QUESTION = (
+    r"what (?:time|date|day(?: of the week)?) (?:is it|it is)"
+    rf"|what(?:'?s| is) {CLOCK_SUBJECT}|what {CLOCK_SUBJECT} is"
+    r"|what (?:day|date) (?:is )?today|what day are we on"
+    r"|what time have you got|what does the clock say"
+)
+# Keep the full match so added phrasing cannot absorb an event or a different timezone.
+LOCAL_CLOCK_REQUEST = re.compile(
+    r"(?:(?:hey |hi |okay |ok )?jarvis )?(?:please )?"
+    r"(?:"
+    rf"{CLOCK_QUESTION}"
+    r"|(?:(?:(?:(?:can|could|would|will) you|i was wondering if you (?:can|could|would|will))"
+    r" (?:please )?)?"
+    r"(?:(?:tell|give|show|read) me|let me know)"
+    r"|(?:(?:would|do) you )?mind (?:(?:telling|giving|showing|reading) me|letting me know)) "
+    rf"(?:{CLOCK_SUBJECT}|{CLOCK_QUESTION})"
+    r"|(?:do you know|i(?:'d| would) like to know|i was wondering) "
+    rf"(?:{CLOCK_QUESTION})"
+    r"|(?:(?:do you|have you) (?:have|got)|got|(?:can|could|may) i (?:get|have)) "
+    r"(?:the (?:(?:current|local) )?time|(?:current|local) time|a time check)"
+    r"|(?:the |current |local )?time|time check|today'?s date"
+    r")"
+    r"(?: (?:right now|now|today|at the moment|here(?: right now| now)?|locally))?"
+    r"(?: please)?(?: jarvis(?: please)?)?",
+    re.IGNORECASE,
 )
 
 
@@ -464,6 +488,9 @@ def fast_route_request(user_text: str) -> str | None:
     for intent, pattern in FAST_ROUTES:
         if pattern.search(user_text):
             return intent
+    clock_request = " ".join(user_text.replace("’", "'").replace(",", " ").split())
+    if LOCAL_CLOCK_REQUEST.fullmatch(clock_request.rstrip(" .?!")):
+        return "time"
     return None
 
 
@@ -529,6 +556,9 @@ def ask(user_text: str) -> str:
         return answer
     fast_intent = fast_route_request(user_text)
     intent = fast_intent or classify_request(user_text, history)
+    if intent == "time" and fast_intent != "time":
+        # Only a confirmed local clock request may use the clock handler.
+        intent = "chat"
     status_emit("action", f"Selected request handler: {intent}.")
     if intent == "computer":
         answer = ask_computer(user_text, history)

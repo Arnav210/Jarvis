@@ -1,0 +1,7 @@
+// Jarvis-Web stand-in for OCS _sass/open-coding/materials/_main.scss.
+// jarvis-onboarding.scss starts with @import "materials/main.scss" as the OCS
+// Sass guide asks. Inside OCS that resolves to the real materials file (the
+// colors and scale come from root-color-map and mixins/variables, which OCS
+// imports first); here it resolves to this file, which supplies the same
+// variable names with the Jarvis dashboard's values.
+@import "../theme-adapter";

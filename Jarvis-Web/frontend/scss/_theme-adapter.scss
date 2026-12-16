@@ -1,0 +1,34 @@
+// Jarvis-Web values for the Open Coding Society (OCS) shared variable names
+// that jarvis-onboarding.scss uses, so the component compiles unchanged here
+// and inside the OCS site.
+//
+// Colors mirror the custom properties in ../style.css (:root), the dashboard's
+// palette. In OCS the same names come from theme/legacy/root-color-map.scss and
+// mixins/_variables.scss, and this file is not used.
+
+// Colors (OCS: theme/legacy/root-color-map.scss)
+$bg-1: #060d15 !default;        // style.css --bg
+$bg-2: #0b1824 !default;        // style.css --panel
+$bg-3: #102332 !default;        // style.css --raised
+$text: #e3f5fc !default;        // style.css --text
+$text-muted: #9cb9c9 !default;  // style.css --muted
+$accent: #6ee6ff !default;      // style.css --accent, --added
+$green: #8ddba4 !default;       // success and "returned"; the dashboard has no green token
+$red: #ff9a7d !default;         // style.css --missing
+$warn: #ffc27a !default;        // style.css --people
+
+// Spacing and radius scale (OCS: mixins/_variables.scss, same values)
+$spacing-xxxs: 6px !default;
+$spacing-xxs: 8px !default;
+$spacing-xs: 10px !default;
+$spacing-sm: 12px !default;
+$spacing-md: 15px !default;
+$spacing-lg: 20px !default;
+$spacing-xl: 30px !default;
+$radius-xxs: 4px !default;
+$radius-xs: 6px !default;
+$radius-sm: 8px !default;
+$radius-md: 10px !default;
+$radius-lg: 12px !default;
+$radius-xl: 16px !default;
+$radius-pill: 999px !default;

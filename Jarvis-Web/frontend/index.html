@@ -98,9 +98,10 @@
           <div id="depth-object-list" class="depth-object-list" role="group" aria-label="Objects available for depth measurement"></div>
           <p id="depth-object-empty" class="panel-note" role="status" hidden>No individual SAM3 object masks are available for this capture.</p>
           <div class="gap-tool">
-            <div class="gap-tool-heading"><h3>Selected pair</h3><button id="gap-clear" class="text-button" type="button" hidden>Clear pair</button></div>
-            <p id="gap-status" class="panel-note" role="status">0 of 2 objects selected.</p>
+            <div class="gap-tool-heading"><h3>Selected objects</h3><button id="gap-clear" class="text-button" type="button" hidden>Clear picks</button></div>
+            <p id="gap-status" class="panel-note" role="status">Choose objects to measure.</p>
             <button id="gap-measure" class="button" type="button" disabled>Measure gap</button>
+            <table id="gap-table" class="gap-table" hidden><caption class="sr-only">Distance between each pair of selected objects</caption><thead><tr><th scope="col">Pair</th><th scope="col">Distance</th></tr></thead><tbody id="gap-table-body"></tbody></table>
           </div>
         </div>
       </div>

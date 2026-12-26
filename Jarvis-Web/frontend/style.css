@@ -207,23 +207,35 @@ dialog p {font-size:13px;color:var(--muted);margin-top:16px}
 .depth-object-choice {min-width:0;min-height:42px;padding:8px 10px;text-align:left;text-transform:capitalize}
 .depth-object-choice[aria-pressed=true] {color:var(--accent);background:var(--accent-surface);box-shadow:inset 0 -2px var(--accent)}
 /* Picked pair: the first and second pick share one color between the button and the photo. */
-.depth-checker-panel {--pick-1:#7cc8ff;--pick-2:#ffb86b}
+/* Every Depth checker color, line width and opacity is set here once. Label sizes are in app.js. */
+.depth-checker-panel {
+  --pick-1:#7cc8ff; --pick-2:#ffb86b; /* first and second pick */
+  --pick-ink:#11151c; /* dark numbers and edges on top of a pick color */
+  --pick-tint:14%; /* how much pick color fills the button */
+  --pick-button-edge:1px; --pick-button-bar:3px; /* button border and bottom bar */
+  --pick-outline-width:2.5; --pick-glow-width:8; --pick-glow-opacity:.35; /* line around a picked person and its glow */
+  --pick-bubble-edge:1.5; /* dark ring around a numbered bubble */
+  --depth-dim-color:#000; --depth-dim-opacity:.5; /* shade over everyone who is not picked */
+  --depth-hover-fill:#ffffff1a; --depth-hover-width:1.5; --depth-hover-dash:5 4; /* preview when pointing at a button */
+  --depth-link-width:2; --depth-link-dash:6 5; /* line between picks; dashed until it is measured */
+  --depth-label-fill:#11151ce6; --depth-label-edge:1; --depth-label-weight:700; /* distance label and bubble text */
+}
 .depth-object-choice[data-pick="1"],.depth-pick.pick-1 {--pick:var(--pick-1)}
 .depth-object-choice[data-pick="2"],.depth-pick.pick-2 {--pick:var(--pick-2)}
-.depth-object-choice[data-pick] {color:var(--pick);background:color-mix(in srgb,var(--pick) 14%,transparent);box-shadow:inset 0 0 0 1px var(--pick),inset 0 -3px var(--pick)}
+.depth-object-choice[data-pick] {color:var(--pick);background:color-mix(in srgb,var(--pick) var(--pick-tint),transparent);box-shadow:inset 0 0 0 var(--pick-button-edge) var(--pick),inset 0 calc(-1*var(--pick-button-bar)) var(--pick)}
 .depth-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .depth-overlay[hidden] {display:none}
 .depth-overlay * {vector-effect:non-scaling-stroke}
-.depth-dim {fill:#000;opacity:.5}
-.depth-hover {fill:#ffffff1a;stroke:var(--text);stroke-width:1.5;stroke-dasharray:5 4}
-.depth-pick-glow {fill:none;stroke:var(--pick);stroke-width:8;stroke-opacity:.35;stroke-linejoin:round}
-.depth-pick-outline {fill:none;stroke:var(--pick);stroke-width:2.5;stroke-linejoin:round}
-.depth-bubble {fill:var(--pick);stroke:#11151c;stroke-width:1.5}
-.depth-bubble-text,.depth-distance text {font-family:var(--mono);font-weight:700;text-anchor:middle;dominant-baseline:central}
-.depth-bubble-text {fill:#11151c}
-.depth-link {stroke:var(--text);stroke-width:2;stroke-dasharray:6 5}
+.depth-dim {fill:var(--depth-dim-color);opacity:var(--depth-dim-opacity)}
+.depth-hover {fill:var(--depth-hover-fill);stroke:var(--text);stroke-width:var(--depth-hover-width);stroke-dasharray:var(--depth-hover-dash)}
+.depth-pick-glow {fill:none;stroke:var(--pick);stroke-width:var(--pick-glow-width);stroke-opacity:var(--pick-glow-opacity);stroke-linejoin:round}
+.depth-pick-outline {fill:none;stroke:var(--pick);stroke-width:var(--pick-outline-width);stroke-linejoin:round}
+.depth-bubble {fill:var(--pick);stroke:var(--pick-ink);stroke-width:var(--pick-bubble-edge)}
+.depth-bubble-text,.depth-distance text {font-family:var(--mono);font-weight:var(--depth-label-weight);text-anchor:middle;dominant-baseline:central}
+.depth-bubble-text {fill:var(--pick-ink)}
+.depth-link {stroke:var(--text);stroke-width:var(--depth-link-width);stroke-dasharray:var(--depth-link-dash)}
 .depth-link.measured {stroke-dasharray:none}
-.depth-distance rect {fill:#11151ce6;stroke:var(--text);stroke-width:1}
+.depth-distance rect {fill:var(--depth-label-fill);stroke:var(--text);stroke-width:var(--depth-label-edge)}
 .depth-distance text {fill:var(--text)}
 #depth-object-empty {margin-top:12px}
 .gap-tool {margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}

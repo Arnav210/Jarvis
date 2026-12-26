@@ -198,33 +198,54 @@ function renderInspector() {
   if(focused)Array.from(list.querySelectorAll('button[data-detection-id]')).find(button=>button.dataset.detectionId===focused)?.focus({preventScroll:true});
 }
 
+// ---- Depth checker settings: every number the Depth checker uses is defined here once. ----
+// Colors, line widths and opacities are CSS custom properties on .depth-checker-panel in style.css.
+// The camera's diagonal FOV is not set here: the depth service saves it with each capture
+// (DIAGONAL_FOV_DEGREES in depth_service.py) and the page shows the value it gets back.
+const MAX_PICKS = 2; // most objects that can be picked at once
+const MIN_PICKS = 2; // a gap needs two objects
+const GAP_TIMEOUT_MS = 60000; // longest wait for one distance measurement
+const PICK_CLICK_TIMEOUT_MS = 8000; // longest wait to find which object was clicked
+const CM_PER_METER = 100; // gaps under one meter are shown in centimeters
+const PHOTO_SHAPE_TOLERANCE = .01; // allowed width/height ratio difference between the photo and its detections
+// Labels drawn on the photo, in screen pixels so they stay the same size when the photo is resized.
+const BUBBLE_RADIUS = 11;
+const BUBBLE_OFFSET = 4; // space between a bubble and the top of the person
+const BUBBLE_FONT_SIZE = 12;
+const DISTANCE_FONT_SIZE = 13;
+const DISTANCE_CHAR_WIDTH = 8; // estimated width of one character, used to size the label's box
+const DISTANCE_PADDING = 14; // total left + right space inside the label
+const DISTANCE_HEIGHT = 22;
+const DISTANCE_CORNER = 4; // rounded corner of the label
+// ---- End of Depth checker settings ----
+
 function renderGapTool() {
   const status=$('gap-status'),measure=$('gap-measure');
   $('gap-clear').hidden=!gapDetectionIds.length;
-  measure.disabled=gapDetectionIds.length!==2||gapPending;
+  measure.disabled=gapDetectionIds.length<MIN_PICKS||gapPending;
   measure.textContent=gapPending?'Measuring…':'Measure gap';
   status.dataset.error=String(!!gapError);
   if(gapPending)status.textContent='Calculating the visible 3D surface separation…';
   else if(gapError)status.textContent=gapError;
   else if(gapResult)status.textContent=`Estimated surface gap: ${gapAmount(gapResult.gap_m)} · assumes ${gapResult.diagonal_fov_degrees}° diagonal FOV.`;
-  else status.textContent=`${gapDetectionIds.length} of 2 objects selected.`;
+  else status.textContent=`${gapDetectionIds.length} of ${MAX_PICKS} objects selected.`;
   renderDepthOverlay();
 }
-function gapAmount(meters) {return meters>=1?`${meters.toFixed(2)} m`:`${(meters*100).toFixed(1)} cm`;}
+function gapAmount(meters) {return meters>=1?`${meters.toFixed(2)} m`:`${(meters*CM_PER_METER).toFixed(1)} cm`;}
 
 function toggleGapObject(id) {
   const items=inspectionData?.run_id===selectedRun()?.folder?inspectionData.detections:[];
   if(!items.some(item=>item.id===id&&item.mask_available))return;
-  if(!gapDetectionIds.includes(id)&&gapDetectionIds.length>=2){gapError='Only two objects can be selected.';renderDepthChecker();return;}
+  if(!gapDetectionIds.includes(id)&&gapDetectionIds.length>=MAX_PICKS){gapError=`Only ${MAX_PICKS} objects can be selected.`;renderDepthChecker();return;}
   gapDetectionIds=gapDetectionIds.includes(id)?gapDetectionIds.filter(value=>value!==id):[...gapDetectionIds,id];
   gapResult=null;gapError='';gapPending=false;gapTicket++;renderDepthChecker();
 }
 
 async function measureGap() {
-  const run=selectedRun(),ids=[...gapDetectionIds];if(!run||ids.length!==2)return;
+  const run=selectedRun(),ids=[...gapDetectionIds];if(!run||ids.length<MIN_PICKS)return;
   const ticket=++gapTicket;gapPending=true;gapError='';gapResult=null;renderGapTool();
   try{
-    const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(60000)});
+    const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(GAP_TIMEOUT_MS)});
     let data;
     try{data=await response.json();}
     catch{throw Error(`Depth service returned a non-JSON response (HTTP ${response.status}).`);}
@@ -260,9 +281,6 @@ function renderDepthChecker() {
     button.onclick=()=>toggleGapObject(item.id);list.append(button);
   }
   if(focused)Array.from(list.querySelectorAll('button[data-depth-object-id]')).find(button=>button.dataset.depthObjectId===focused)?.focus({preventScroll:true});
-  $('gap-measure').disabled=gapDetectionIds.length!==2||gapPending;
-  $('gap-measure').textContent=gapPending?'Measuring…':'Measure gap';
-  $('gap-clear').hidden=!gapDetectionIds.length;
   renderGapTool();
 }
 
@@ -280,7 +298,7 @@ function renderDepthOverlay() {
   svg.replaceChildren();
   // Only draw once this capture's photo has loaded, so outlines never sit on the previous photo.
   const rect=image.getBoundingClientRect(),scale=data?Math.min(rect.width/data.width,rect.height/data.height):0;
-  const ready=data&&!image.hidden&&image.complete&&image.naturalWidth>0&&scale>0&&Math.abs(image.naturalWidth/image.naturalHeight-data.width/data.height)<.01;
+  const ready=data&&!image.hidden&&image.complete&&image.naturalWidth>0&&scale>0&&Math.abs(image.naturalWidth/image.naturalHeight-data.width/data.height)<PHOTO_SHAPE_TOLERANCE;
   svg.toggleAttribute('hidden',!ready);
   if(!ready)return;
   svg.setAttribute('viewBox',`0 0 ${data.width} ${data.height}`);
@@ -298,17 +316,17 @@ function renderDepthOverlay() {
   const [start,end]=picks.map(boxCenter);
   if(end)svg.append(svgNode('line',{class:'depth-link'+(gapResult?' measured':''),x1:start[0],y1:start[1],x2:end[0],y2:end[1]}));
   picks.forEach((item,index)=>{
-    const group=svgNode('g',{class:`depth-pick pick-${index+1}`}),d=detectionPath(item),r=11*px;
+    const group=svgNode('g',{class:`depth-pick pick-${index+1}`}),d=detectionPath(item),r=BUBBLE_RADIUS*px,offset=BUBBLE_OFFSET*px;
     const x=Math.min(Math.max((item.box[0]+item.box[2])/2,r),data.width-r);
-    const above=item.box[1]-r-4*px,y=above>=r?above:item.box[1]+r+4*px;
+    const above=item.box[1]-r-offset,y=above>=r?above:item.box[1]+r+offset;
     group.append(svgNode('path',{class:'depth-pick-glow',d}),svgNode('path',{class:'depth-pick-outline',d}),
-      svgNode('circle',{class:'depth-bubble',cx:x,cy:y,r}),svgNode('text',{class:'depth-bubble-text',x,y,'font-size':12*px},String(item.number)));
+      svgNode('circle',{class:'depth-bubble',cx:x,cy:y,r}),svgNode('text',{class:'depth-bubble-text',x,y,'font-size':BUBBLE_FONT_SIZE*px},String(item.number)));
     svg.append(group);
   });
   if(end&&gapResult){
     const label=gapAmount(gapResult.gap_m),x=(start[0]+end[0])/2,y=(start[1]+end[1])/2;
-    const width=(label.length*8+14)*px,height=22*px,tag=svgNode('g',{class:'depth-distance'});
-    tag.append(svgNode('rect',{x:x-width/2,y:y-height/2,width,height,rx:4*px}),svgNode('text',{x,y,'font-size':13*px},label));
+    const width=(label.length*DISTANCE_CHAR_WIDTH+DISTANCE_PADDING)*px,height=DISTANCE_HEIGHT*px,tag=svgNode('g',{class:'depth-distance'});
+    tag.append(svgNode('rect',{x:x-width/2,y:y-height/2,width,height,rx:DISTANCE_CORNER*px}),svgNode('text',{x,y,'font-size':DISTANCE_FONT_SIZE*px},label));
     svg.append(tag);
   }
 }
@@ -326,7 +344,7 @@ async function selectDepthObjectAt(event) {
   for(const category of new Set(data.detections.filter(item=>item.mask_available).map(item=>item.category)))query.append('categories',category);
   const ticket=++gapTicket;gapError='';renderGapTool();
   try{
-    const response=await fetch(`/api/detections/${encodeURIComponent(run.folder)}/hit?${query}`,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    const response=await fetch(`/api/detections/${encodeURIComponent(run.folder)}/hit?${query}`,{cache:'no-store',signal:AbortSignal.timeout(PICK_CLICK_TIMEOUT_MS)});
     if(!response.ok)throw Error('The selected mask could not be located.');
     const hit=await response.json();
     if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;

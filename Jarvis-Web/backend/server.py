@@ -801,6 +801,13 @@ def get_detections(run_id: str):
     return {'run_id': run_id, 'width': size[0], 'height': size[1], 'detections': detections}
 
 
+# Outlines sent to the Depth checker by /api/detections: enough detail to follow a person, small enough to load fast.
+OUTLINE_MAX_SHAPES = 8  # largest separate pieces kept per mask (a person can be split by a desk or chair)
+OUTLINE_MIN_POINTS = 3  # fewer corners than a triangle cannot be drawn as a shape
+OUTLINE_MIN_TOLERANCE_PX = 1.0  # smallest simplification, in picture pixels
+OUTLINE_TOLERANCE_RATIO = .002  # simplification as a share of the outline's length
+
+
 def mask_outline(folder, value, size):
     """Simplified outer edges of a saved mask in picture pixels, or None so the page uses the box."""
     import cv2
@@ -811,9 +818,10 @@ def mask_outline(folder, value, size):
         return None
     contours, _ = cv2.findContours(np.array(mask), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     polygons = []
-    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:8]:
-        points = cv2.approxPolyDP(contour, max(1.0, .002 * cv2.arcLength(contour, True)), True).reshape(-1, 2)
-        if len(points) >= 3:
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:OUTLINE_MAX_SHAPES]:
+        tolerance = max(OUTLINE_MIN_TOLERANCE_PX, OUTLINE_TOLERANCE_RATIO * cv2.arcLength(contour, True))
+        points = cv2.approxPolyDP(contour, tolerance, True).reshape(-1, 2)
+        if len(points) >= OUTLINE_MIN_POINTS:
             polygons.append(points.tolist())
     return polygons or None
 

@@ -70,6 +70,14 @@ WEB_SOURCE_PATHS = {
     'Jarvis-Web/tests/test_linux_lab.py',
 }
 
+# Deleted web source that is still in Git history. Reviewed: ordinary page code, no secrets.
+# Allowed only by the history scan, so adding one of these files back is still flagged.
+HISTORICAL_WEB_PATHS = {
+    'Jarvis-Web/frontend/login.html',
+    'Jarvis-Web/frontend/login.js',
+    'Jarvis-Web/frontend/scss/_jarvis-onboarding.scss',
+}
+
 
 def private_path(name):
     parts = pathlib.PurePosixPath(name).parts
@@ -145,7 +153,7 @@ def main():
         # associated with each blob by rev-list --objects.
         for commit in git('rev-list', '--all').decode().splitlines():
             for name in git('ls-tree', '-rz', '--name-only', commit).decode().split('\0'):
-                if name and private_path(name):
+                if name and name not in HISTORICAL_WEB_PATHS and private_path(name):
                     errors.add(f'history {commit[:10]}:{name}: private/generated path')
             scan('commit ' + commit[:10], git('cat-file', 'commit', commit), errors)
         for row in git('rev-list', '--objects', '--all').decode().splitlines():

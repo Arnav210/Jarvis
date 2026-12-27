@@ -206,25 +206,44 @@ dialog p {font-size:13px;color:var(--muted);margin-top:16px}
 .depth-object-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:300px;overflow:auto}
 .depth-object-choice {min-width:0;min-height:42px;padding:8px 10px;text-align:left;text-transform:capitalize}
 .depth-object-choice[aria-pressed=true] {color:var(--accent);background:var(--accent-surface);box-shadow:inset 0 -2px var(--accent)}
-/* Picked pair: the first and second pick share one color between the button and the photo. */
-.depth-checker-panel {--pick-1:#7cc8ff;--pick-2:#ffb86b}
-.depth-object-choice[data-pick="1"],.depth-pick.pick-1 {--pick:var(--pick-1)}
-.depth-object-choice[data-pick="2"],.depth-pick.pick-2 {--pick:var(--pick-2)}
-.depth-object-choice[data-pick] {color:var(--pick);background:color-mix(in srgb,var(--pick) 14%,transparent);box-shadow:inset 0 0 0 1px var(--pick),inset 0 -3px var(--pick)}
+/* Picks: app.js sets --pick to the same shade on a pick's button, table chip, outline and bubble. */
+/* Every Depth checker color, line width and opacity is set here once. Label sizes are in app.js. */
+.depth-checker-panel {
+  --pick-ink:#11151c; /* dark numbers and edges on top of a pick color */
+  --pick-outline-width:2.5; --pick-glow-width:8; --pick-glow-opacity:.35; /* line around a picked person and its glow */
+  --pick-edge-width:5; /* dark line under each outline, so crossing outlines stay separate */
+  --pick-bubble-edge:1.5; /* dark ring around a numbered bubble */
+  --depth-dim-color:#000; --depth-dim-opacity:.5; /* shade over everyone who is not picked */
+  --depth-hover-fill:#ffffff1a; --depth-hover-width:1.5; --depth-hover-dash:5 4; /* preview when pointing at a button */
+  --depth-link-width:2.5; --depth-link-edge-width:5; --depth-link-dash:6 5; /* line between picks and its dark edge; dashed until measured */
+  --depth-label-fill:#11151ce6; --depth-label-edge:1; --depth-label-weight:700; /* distance label and bubble text */
+  --gap-table-font:13px; --gap-table-space:12px; --gap-cell-padding:4px 8px; /* pair distance table */
+  --gap-chip-size:22px; --gap-chip-padding:0 6px; --gap-chip-gap:8px; --gap-row-height:36px;
+}
+.depth-object-choice[data-pick],.depth-object-choice[data-pick]:hover:not(:disabled) {color:var(--pick-ink);background:var(--pick);border-color:var(--pick);box-shadow:none;font-weight:var(--depth-label-weight)}
 .depth-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .depth-overlay[hidden] {display:none}
 .depth-overlay * {vector-effect:non-scaling-stroke}
-.depth-dim {fill:#000;opacity:.5}
-.depth-hover {fill:#ffffff1a;stroke:var(--text);stroke-width:1.5;stroke-dasharray:5 4}
-.depth-pick-glow {fill:none;stroke:var(--pick);stroke-width:8;stroke-opacity:.35;stroke-linejoin:round}
-.depth-pick-outline {fill:none;stroke:var(--pick);stroke-width:2.5;stroke-linejoin:round}
-.depth-bubble {fill:var(--pick);stroke:#11151c;stroke-width:1.5}
-.depth-bubble-text,.depth-distance text {font-family:var(--mono);font-weight:700;text-anchor:middle;dominant-baseline:central}
-.depth-bubble-text {fill:#11151c}
-.depth-link {stroke:var(--text);stroke-width:2;stroke-dasharray:6 5}
-.depth-link.measured {stroke-dasharray:none}
-.depth-distance rect {fill:#11151ce6;stroke:var(--text);stroke-width:1}
+.depth-dim {fill:var(--depth-dim-color);opacity:var(--depth-dim-opacity)}
+.depth-hover {fill:var(--depth-hover-fill);stroke:var(--text);stroke-width:var(--depth-hover-width);stroke-dasharray:var(--depth-hover-dash)}
+.depth-pick-glow {fill:none;stroke:var(--pick);stroke-width:var(--pick-glow-width);stroke-opacity:var(--pick-glow-opacity);stroke-linejoin:round}
+.depth-pick-edge {fill:none;stroke:var(--pick-ink);stroke-width:var(--pick-edge-width);stroke-linejoin:round}
+.depth-pick-outline {fill:none;stroke:var(--pick);stroke-width:var(--pick-outline-width);stroke-linejoin:round}
+.depth-bubble {fill:var(--pick);stroke:var(--pick-ink);stroke-width:var(--pick-bubble-edge)}
+.depth-bubble-text,.depth-distance text {font-family:var(--mono);font-weight:var(--depth-label-weight);text-anchor:middle;dominant-baseline:central}
+.depth-bubble-text {fill:var(--pick-ink)}
+.depth-link-edge {stroke:var(--pick-ink);stroke-width:var(--depth-link-edge-width);stroke-dasharray:var(--depth-link-dash)}
+.depth-link {stroke-width:var(--depth-link-width);stroke-dasharray:var(--depth-link-dash)}
+.depth-link.measured,.depth-link-edge.measured {stroke-dasharray:none}
+.depth-distance rect {fill:var(--depth-label-fill);stroke:var(--text);stroke-width:var(--depth-label-edge)}
 .depth-distance text {fill:var(--text)}
+.gap-table {width:100%;margin-top:var(--gap-table-space);border-collapse:collapse;font-size:var(--gap-table-font);text-align:left}
+.gap-table th,.gap-table td {padding:var(--gap-cell-padding);border-bottom:1px solid var(--line)}
+.gap-table th {color:var(--muted);font-weight:500}
+.gap-table td:last-child {font-family:var(--mono)}
+.gap-table tbody tr:hover,.gap-table tbody tr:focus-within {background:var(--raised)}
+.gap-pair,.gap-pair:hover:not(:disabled) {display:flex;align-items:center;gap:var(--gap-chip-gap);min-height:var(--gap-row-height);padding:0;border:0;background:none;box-shadow:none}
+.gap-chip {min-width:var(--gap-chip-size);height:var(--gap-chip-size);padding:var(--gap-chip-padding);border-radius:var(--gap-chip-size);line-height:var(--gap-chip-size);text-align:center;text-transform:capitalize;color:var(--pick-ink);background:var(--pick);font-weight:var(--depth-label-weight)}
 #depth-object-empty {margin-top:12px}
 .gap-tool {margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .gap-tool-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}

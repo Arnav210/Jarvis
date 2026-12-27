@@ -18,7 +18,7 @@ let currentRuns = [], selectedFolder = null, viewMode = 'original', followLatest
 let capturesConnected = false, monitorConnected = false, changesOnly = false;
 let monitorLoading = false;
 let inspectionKey='',inspectionData=null,inspectionLoading=false,inspectionError='',selectedObjectId=null,inspectionTicket=0,hitTicket=0,overlapIds=[],inspectorSignature='';
-let gapDetectionIds=[],gapResult=null,gapError='',gapPending=false,gapTicket=0,gapHoverId=null;
+let gapDetectionIds=[],gapResults=[],gapError='',gapPending=false,gapTicket=0,gapClickTicket=0,gapHoverId=null,gapHoverPair=null,gapTableSignature='';
 let captureRequest = 0;
 let lastMonitorCheck = null, monitorStateAvailable = false, failedImage = null;
 let configuredMaskCategories = [], maskSourceAvailable = false;
@@ -104,7 +104,7 @@ function selectCapture(folder) {
   selectedFolder=folder;followLatest=false;failedImage=null;
   renderDisplay();renderGallery();
 }
-function clearGapPair() {gapDetectionIds=[];gapResult=null;gapError='';gapPending=false;gapTicket++;}
+function clearGapPair() {gapDetectionIds=[];gapResults=[];gapError='';gapPending=false;gapHoverPair=null;gapTicket++;gapClickTicket++;}
 function renderSelectedChanges(run) {
   const container=$('selected-changes');container.replaceChildren();
   const changes=run?.change_log?.changes;
@@ -198,40 +198,131 @@ function renderInspector() {
   if(focused)Array.from(list.querySelectorAll('button[data-detection-id]')).find(button=>button.dataset.detectionId===focused)?.focus({preventScroll:true});
 }
 
+// ---- Depth checker settings: every number the Depth checker uses is defined here once. ----
+// Colors, line widths and opacities are CSS custom properties on .depth-checker-panel in style.css.
+// The camera's diagonal FOV is not set here: the depth service saves it with each capture
+// (DIAGONAL_FOV_DEGREES in depth_service.py) and the page shows the value it gets back.
+const MAX_PICKS = 5; // most objects that can be picked at once
+const MIN_PICKS = 2; // a gap needs two objects
+// Pick colors: the first pick is the base and each later pick is PICK_STEP further around the color wheel
+// (5%, 10%, 15%, 20%). Hue, because 5% lightness steps of one color looked too alike when outlines overlap.
+const PICK_BASE = {hue:215, saturation:100, lightness:70}; // light blue, in HSL degrees and percents
+const PICK_STEP = .05; // 5% of the color wheel per pick
+const PICK_DIRECTION = -1; // -1 goes from blue toward green; 1 would go toward purple, which is harder to read
+const HUE_CIRCLE = 360; // degrees in the whole color wheel
+const MAX_LINES_AT_ONCE = 3; // with more pairs than this, only the pair pointed at in the table gets a line
+const GAP_TIMEOUT_MS = 60000; // longest wait for one distance measurement
+const PICK_CLICK_TIMEOUT_MS = 8000; // longest wait to find which object was clicked
+const CM_PER_METER = 100; // gaps under one meter are shown in centimeters
+const PHOTO_SHAPE_TOLERANCE = .01; // allowed width/height ratio difference between the photo and its detections
+// Labels drawn on the photo, in screen pixels so they stay the same size when the photo is resized.
+const BUBBLE_RADIUS = 11;
+const BUBBLE_OFFSET = 4; // space between a bubble and the top of the person
+const BUBBLE_FONT_SIZE = 12;
+const DISTANCE_FONT_SIZE = 13;
+const DISTANCE_CHAR_WIDTH = 8; // estimated width of one character, used to size the label's box
+const DISTANCE_PADDING = 14; // total left + right space inside the label
+const DISTANCE_HEIGHT = 22;
+const DISTANCE_CORNER = 4; // rounded corner of the label
+// ---- End of Depth checker settings ----
+
+// Shade for the Nth pick (1 = first). Each pick moves the base hue one more PICK_STEP around the color wheel.
+function pickColor(pick) {
+  const hue=(PICK_BASE.hue+PICK_DIRECTION*PICK_STEP*(pick-1)*HUE_CIRCLE+HUE_CIRCLE)%HUE_CIRCLE;
+  return `hsl(${Math.round(hue)} ${PICK_BASE.saturation}% ${PICK_BASE.lightness}%)`;
+}
+// The picks after clicking an object: removes it if picked, adds it if there is room, or null when full.
+function picksAfterToggle(picks,id) {
+  if(picks.includes(id))return picks.filter(value=>value!==id);
+  return picks.length>=MAX_PICKS?null:[...picks,id];
+}
+// Every pair of picks, in pick order: [a,b,c] gives [a,b],[a,c],[b,c].
+function pickPairs(picks) {return picks.flatMap((first,index)=>picks.slice(index+1).map(second=>[first,second]));}
+function pairKey(pair) {return pair.join(':');}
+function gapAmount(meters) {return meters>=1?`${meters.toFixed(2)} m`:`${(meters*CM_PER_METER).toFixed(1)} cm`;}
+
 function renderGapTool() {
-  const status=$('gap-status'),measure=$('gap-measure');
-  $('gap-clear').hidden=!gapDetectionIds.length;
-  measure.disabled=gapDetectionIds.length!==2||gapPending;
-  measure.textContent=gapPending?'Measuring…':'Measure gap';
+  const status=$('gap-status'),measure=$('gap-measure'),picked=gapDetectionIds.length,pairs=pickPairs(gapDetectionIds);
+  const measured=gapResults.filter(result=>!result.error);
+  $('gap-clear').hidden=!picked;
+  measure.disabled=picked<MIN_PICKS||gapPending;
+  measure.textContent=gapPending?'Measuring…':pairs.length>1?`Measure ${pairs.length} gaps`:'Measure gap';
   status.dataset.error=String(!!gapError);
-  if(gapPending)status.textContent='Calculating the visible 3D surface separation…';
+  if(gapPending)status.textContent='Calculating the visible 3D surface separation…'+(pairs.length>1?` ${gapResults.length} of ${pairs.length} pairs done.`:'');
   else if(gapError)status.textContent=gapError;
-  else if(gapResult)status.textContent=`Estimated surface gap: ${gapAmount(gapResult.gap_m)} · assumes ${gapResult.diagonal_fov_degrees}° diagonal FOV.`;
-  else status.textContent=`${gapDetectionIds.length} of 2 objects selected.`;
+  else if(measured.length&&pairs.length===1)status.textContent=`Estimated surface gap: ${gapAmount(measured[0].gap_m)} · assumes ${measured[0].diagonal_fov_degrees}° diagonal FOV.`;
+  else if(measured.length)status.textContent=`Estimated surface gaps: ${measured.length} of ${pairs.length} pairs measured · assumes ${measured[0].diagonal_fov_degrees}° diagonal FOV.`;
+  else status.textContent=`${picked} selected. Choose ${MIN_PICKS} to ${MAX_PICKS} objects.`;
+  renderGapTable(pairs);
   renderDepthOverlay();
 }
-function gapAmount(meters) {return meters>=1?`${meters.toFixed(2)} m`:`${(meters*100).toFixed(1)} cm`;}
+
+// Pair distances for three or more picks. Pointing at a row (or tapping it) shows that pair's line on the photo.
+function renderGapTable(pairs) {
+  const table=$('gap-table'),body=$('gap-table-body');
+  const items=new Map((inspectionData?.detections||[]).map(item=>[item.id,item]));
+  const show=pairs.length>1&&gapDetectionIds.every(id=>items.has(id));
+  const signature=show?JSON.stringify([inspectionData.run_id,pairs,gapResults,gapPending]):'';
+  table.hidden=!show;
+  if(signature===gapTableSignature)return; // the page refreshes itself; keep the row being pointed at
+  gapTableSignature=signature;
+  const focused=document.activeElement?.dataset?.gapPair;
+  body.replaceChildren();
+  if(!show)return;
+  // Numbers restart for each category, so add the category when the picks are not all the same kind.
+  const sameKind=new Set(gapDetectionIds.map(id=>items.get(id).category)).size===1;
+  const name=id=>`${categoryLabel(items.get(id).category)} ${items.get(id).number}`;
+  const chip=id=>{
+    const node=el('span','gap-chip',sameKind?String(items.get(id).number):name(id));
+    node.style.setProperty('--pick',pickColor(gapDetectionIds.indexOf(id)+1));return node;
+  };
+  for(const pair of pairs){
+    const key=pairKey(pair),result=gapResults.find(value=>pairKey(value.pair)===key);
+    const row=el('tr'),pairCell=el('td'),button=el('button','gap-pair');
+    button.type='button';button.dataset.gapPair=key;button.setAttribute('aria-label',`Show the line from ${name(pair[0])} to ${name(pair[1])}`);
+    button.append(chip(pair[0]),el('span','','↔'),chip(pair[1]));pairCell.append(button);
+    const point=()=>{gapHoverPair=key;renderDepthOverlay();},unpoint=()=>{if(gapHoverPair===key){gapHoverPair=null;renderDepthOverlay();}};
+    row.onmouseenter=button.onfocus=button.onclick=point;row.onmouseleave=button.onblur=unpoint;
+    const distance=el('td','',!result?'—':result.error?'Not available':gapAmount(result.gap_m));
+    if(result?.error)distance.title=result.error;
+    row.append(pairCell,distance);body.append(row);
+  }
+  if(focused)Array.from(body.querySelectorAll('button')).find(button=>button.dataset.gapPair===focused)?.focus({preventScroll:true});
+}
 
 function toggleGapObject(id) {
   const items=inspectionData?.run_id===selectedRun()?.folder?inspectionData.detections:[];
   if(!items.some(item=>item.id===id&&item.mask_available))return;
-  if(!gapDetectionIds.includes(id)&&gapDetectionIds.length>=2){gapError='Only two objects can be selected.';renderDepthChecker();return;}
-  gapDetectionIds=gapDetectionIds.includes(id)?gapDetectionIds.filter(value=>value!==id):[...gapDetectionIds,id];
-  gapResult=null;gapError='';gapPending=false;gapTicket++;renderDepthChecker();
+  const picks=picksAfterToggle(gapDetectionIds,id);
+  if(!picks){gapError=`Only ${MAX_PICKS} objects can be selected.`;renderDepthChecker();return;}
+  clearGapPair();gapDetectionIds=picks;renderDepthChecker();
 }
 
+async function requestGap(folder,pair) {
+  const response=await fetch(`/api/depth-gap/${encodeURIComponent(folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:pair}),cache:'no-store',signal:AbortSignal.timeout(GAP_TIMEOUT_MS)});
+  let data;
+  try{data=await response.json();}
+  catch{throw Error(`Depth service returned a non-JSON response (HTTP ${response.status}).`);}
+  if(!response.ok)throw Error(data.detail||'The surface gap could not be measured.');
+  return data;
+}
+
+// Measures every pair of picks, one request at a time so the server is never flooded.
+// Changing the picks or the capture changes gapTicket, so late answers are dropped.
 async function measureGap() {
-  const run=selectedRun(),ids=[...gapDetectionIds];if(!run||ids.length!==2)return;
-  const ticket=++gapTicket;gapPending=true;gapError='';gapResult=null;renderGapTool();
+  const run=selectedRun(),pairs=pickPairs(gapDetectionIds);if(!run||!pairs.length)return;
+  const ticket=++gapTicket,current=()=>ticket===gapTicket&&run.folder===selectedRun()?.folder;
+  gapPending=true;gapError='';gapResults=[];renderGapTool();
   try{
-    const response=await fetch(`/api/depth-gap/${encodeURIComponent(run.folder)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({detection_ids:ids}),cache:'no-store',signal:AbortSignal.timeout(60000)});
-    let data;
-    try{data=await response.json();}
-    catch{throw Error(`Depth service returned a non-JSON response (HTTP ${response.status}).`);}
-    if(!response.ok)throw Error(data.detail||'The surface gap could not be measured.');
-    if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
-    gapResult=data;
-  }catch(error){if(ticket===gapTicket)gapError=error.name==='TimeoutError'?'Depth measurement timed out. Try again after depth processing finishes.':error.message;}
+    for(const pair of pairs){
+      let result;
+      try{result={...await requestGap(run.folder,pair),pair};}
+      catch(error){if(error.name==='TimeoutError')throw error;result={pair,error:error.message};}
+      if(!current())return;
+      gapResults=[...gapResults,result];renderGapTool();
+    }
+    gapError=gapResults.every(result=>result.error)?gapResults[0].error:'';
+  }catch(error){if(current())gapError=error.name==='TimeoutError'?'Depth measurement timed out. Try again after depth processing finishes.':error.message;}
   finally{if(ticket===gapTicket){gapPending=false;renderGapTool();}}
 }
 
@@ -253,20 +344,17 @@ function renderDepthChecker() {
   for(const item of items){
     const button=el('button','depth-object-choice',`${item.category.replaceAll('_',' ')} ${item.number}`);
     button.type='button';button.dataset.depthObjectId=String(item.id);button.setAttribute('aria-pressed',String(gapDetectionIds.includes(item.id)));
-    // data-pick gives the button the same color as its outline in the photo.
-    const pick=gapDetectionIds.indexOf(item.id)+1;if(pick)button.dataset.pick=String(pick);
+    // --pick gives the button the same shade as its outline and bubble in the photo.
+    const pick=gapDetectionIds.indexOf(item.id)+1;if(pick){button.dataset.pick=String(pick);button.style.setProperty('--pick',pickColor(pick));}
     button.onmouseenter=button.onfocus=()=>{gapHoverId=item.id;renderDepthOverlay();};
     button.onmouseleave=button.onblur=()=>{if(gapHoverId===item.id){gapHoverId=null;renderDepthOverlay();}};
     button.onclick=()=>toggleGapObject(item.id);list.append(button);
   }
   if(focused)Array.from(list.querySelectorAll('button[data-depth-object-id]')).find(button=>button.dataset.depthObjectId===focused)?.focus({preventScroll:true});
-  $('gap-measure').disabled=gapDetectionIds.length!==2||gapPending;
-  $('gap-measure').textContent=gapPending?'Measuring…':'Measure gap';
-  $('gap-clear').hidden=!gapDetectionIds.length;
   renderGapTool();
 }
 
-// Draws the picked pair over the depth checker photo. Coordinates are picture pixels from
+// Draws the picks over the depth checker photo. Coordinates are picture pixels from
 // /api/detections, so the SVG viewBox lines up with the photo at any size.
 function detectionPath(item) {
   const [x0,y0,x1,y1]=item.box;
@@ -274,13 +362,26 @@ function detectionPath(item) {
   return shapes.map(points=>'M'+points.map(([x,y])=>`${x} ${y}`).join('L')+'Z').join('');
 }
 function boxCenter(item) {return [(item.box[0]+item.box[2])/2,(item.box[1]+item.box[3])/2];}
+// Bubble centers above each pick, moved sideways when people overlap so no bubble hides another.
+function bubblePositions(items,width,px) {
+  const r=BUBBLE_RADIUS*px,offset=BUBBLE_OFFSET*px,step=2*r+offset,placed=[];
+  for(const item of items){
+    const clamp=x=>Math.min(Math.max(x,r),width-r);
+    const above=item.box[1]-r-offset,y=above>=r?above:item.box[1]+r+offset,center=boxCenter(item)[0];
+    const free=x=>placed.every(other=>Math.hypot(other.x-x,other.y-y)>=2*r);
+    // Try the center first, then one step right, one left, two right, and so on.
+    const tries=items.flatMap((_,index)=>[center+index*step,center-index*step]).map(clamp);
+    placed.push({x:tries.find(free)??clamp(center),y});
+  }
+  return placed;
+}
 function renderDepthOverlay() {
   const svg=$('depth-overlay'),image=$('depth-checker-image'),run=selectedRun();
   const data=inspectionData?.run_id===run?.folder?inspectionData:null;
   svg.replaceChildren();
   // Only draw once this capture's photo has loaded, so outlines never sit on the previous photo.
   const rect=image.getBoundingClientRect(),scale=data?Math.min(rect.width/data.width,rect.height/data.height):0;
-  const ready=data&&!image.hidden&&image.complete&&image.naturalWidth>0&&scale>0&&Math.abs(image.naturalWidth/image.naturalHeight-data.width/data.height)<.01;
+  const ready=data&&!image.hidden&&image.complete&&image.naturalWidth>0&&scale>0&&Math.abs(image.naturalWidth/image.naturalHeight-data.width/data.height)<PHOTO_SHAPE_TOLERANCE;
   svg.toggleAttribute('hidden',!ready);
   if(!ready)return;
   svg.setAttribute('viewBox',`0 0 ${data.width} ${data.height}`);
@@ -288,29 +389,46 @@ function renderDepthOverlay() {
   const byId=new Map(data.detections.map(item=>[item.id,item]));
   const picks=gapDetectionIds.map(id=>byId.get(id)).filter(Boolean);
   const hover=gapDetectionIds.includes(gapHoverId)?null:byId.get(gapHoverId);
+  const defs=svgNode('defs');svg.append(defs);
   if(picks.length){
-    const cutout=svgNode('mask',{id:'depth-pick-cutout'}),defs=svgNode('defs');
+    const cutout=svgNode('mask',{id:'depth-pick-cutout'});
     cutout.append(svgNode('rect',{width:data.width,height:data.height,fill:'white'}),...picks.map(item=>svgNode('path',{d:detectionPath(item),fill:'black'})));
     defs.append(cutout);
-    svg.append(defs,svgNode('rect',{class:'depth-dim',width:data.width,height:data.height,mask:'url(#depth-pick-cutout)'}));
+    svg.append(svgNode('rect',{class:'depth-dim',width:data.width,height:data.height,mask:'url(#depth-pick-cutout)'}));
   }
   if(hover)svg.append(svgNode('path',{class:'depth-hover',d:detectionPath(hover)}));
-  const [start,end]=picks.map(boxCenter);
-  if(end)svg.append(svgNode('line',{class:'depth-link'+(gapResult?' measured':''),x1:start[0],y1:start[1],x2:end[0],y2:end[1]}));
   picks.forEach((item,index)=>{
-    const group=svgNode('g',{class:`depth-pick pick-${index+1}`}),d=detectionPath(item),r=11*px;
-    const x=Math.min(Math.max((item.box[0]+item.box[2])/2,r),data.width-r);
-    const above=item.box[1]-r-4*px,y=above>=r?above:item.box[1]+r+4*px;
-    group.append(svgNode('path',{class:'depth-pick-glow',d}),svgNode('path',{class:'depth-pick-outline',d}),
-      svgNode('circle',{class:'depth-bubble',cx:x,cy:y,r}),svgNode('text',{class:'depth-bubble-text',x,y,'font-size':12*px},String(item.number)));
+    const group=svgNode('g',{class:'depth-pick'}),d=detectionPath(item);
+    group.style.setProperty('--pick',pickColor(index+1));
+    group.append(...['depth-pick-glow','depth-pick-edge','depth-pick-outline'].map(name=>svgNode('path',{class:name,d})));
     svg.append(group);
   });
-  if(end&&gapResult){
-    const label=gapAmount(gapResult.gap_m),x=(start[0]+end[0])/2,y=(start[1]+end[1])/2;
-    const width=(label.length*8+14)*px,height=22*px,tag=svgNode('g',{class:'depth-distance'});
-    tag.append(svgNode('rect',{x:x-width/2,y:y-height/2,width,height,rx:4*px}),svgNode('text',{x,y,'font-size':13*px},label));
-    svg.append(tag);
-  }
+  // With many picks the lines would cover the photo, so only the pair pointed at in the table is drawn.
+  const pairs=pickPairs(picks.map(item=>item.id)),pointed=pairs.filter(pair=>pairKey(pair)===gapHoverPair);
+  const lines=pointed.length?pointed:pairs.length<=MAX_LINES_AT_ONCE?pairs:[];
+  const labels=[];
+  lines.forEach((pair,index)=>{
+    const [start,end]=pair.map(id=>boxCenter(byId.get(id))),ends={x1:start[0],y1:start[1],x2:end[0],y2:end[1]};
+    // The line fades from the first person's shade to the second's.
+    const gradient=svgNode('linearGradient',{id:`depth-link-${index}`,gradientUnits:'userSpaceOnUse',...ends});
+    pair.forEach((id,side)=>gradient.append(svgNode('stop',{offset:side,'stop-color':pickColor(gapDetectionIds.indexOf(id)+1)})));
+    defs.append(gradient);
+    const result=gapResults.find(value=>!value.error&&pairKey(value.pair)===pairKey(pair)),measured=result?' measured':'';
+    svg.append(svgNode('line',{class:'depth-link-edge'+measured,...ends}),svgNode('line',{class:'depth-link'+measured,stroke:`url(#depth-link-${index})`,...ends}));
+    if(!result||lines.length>1)return; // with several lines the distances are in the table
+    const label=gapAmount(result.gap_m),x=(start[0]+end[0])/2,y=(start[1]+end[1])/2;
+    const width=(label.length*DISTANCE_CHAR_WIDTH+DISTANCE_PADDING)*px,height=DISTANCE_HEIGHT*px,tag=svgNode('g',{class:'depth-distance'});
+    tag.append(svgNode('rect',{x:x-width/2,y:y-height/2,width,height,rx:DISTANCE_CORNER*px}),svgNode('text',{x,y,'font-size':DISTANCE_FONT_SIZE*px},label));
+    labels.push(tag);
+  });
+  // Bubbles go on top of every outline and line so the numbers can always be read.
+  bubblePositions(picks,data.width,px).forEach(({x,y},index)=>{
+    const group=svgNode('g',{class:'depth-pick'});
+    group.style.setProperty('--pick',pickColor(index+1));
+    group.append(svgNode('circle',{class:'depth-bubble',cx:x,cy:y,r:BUBBLE_RADIUS*px}),svgNode('text',{class:'depth-bubble-text',x,y,'font-size':BUBBLE_FONT_SIZE*px},String(picks[index].number)));
+    svg.append(group);
+  });
+  svg.append(...labels);
 }
 $('depth-checker-image').addEventListener('load',renderDepthOverlay);
 if('ResizeObserver' in window)new ResizeObserver(()=>renderDepthOverlay()).observe($('depth-checker-image'));
@@ -324,16 +442,16 @@ async function selectDepthObjectAt(event) {
   if(x<0||y<0||x>=data.width||y>=data.height)return;
   const query=new URLSearchParams({x:String(x),y:String(y)});
   for(const category of new Set(data.detections.filter(item=>item.mask_available).map(item=>item.category)))query.append('categories',category);
-  const ticket=++gapTicket;gapError='';renderGapTool();
+  const ticket=++gapClickTicket;gapError='';renderGapTool(); // its own ticket, so a missed click does not cancel a measurement
   try{
-    const response=await fetch(`/api/detections/${encodeURIComponent(run.folder)}/hit?${query}`,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    const response=await fetch(`/api/detections/${encodeURIComponent(run.folder)}/hit?${query}`,{cache:'no-store',signal:AbortSignal.timeout(PICK_CLICK_TIMEOUT_MS)});
     if(!response.ok)throw Error('The selected mask could not be located.');
     const hit=await response.json();
-    if(ticket!==gapTicket||run.folder!==selectedRun()?.folder)return;
+    if(ticket!==gapClickTicket||run.folder!==selectedRun()?.folder)return;
     if(hit.selected_id===null)gapError='No detected object at that point.';
     else toggleGapObject(hit.selected_id);
-  }catch(error){if(ticket===gapTicket)gapError=error.message;}
-  finally{if(ticket===gapTicket)renderDepthChecker();}
+  }catch(error){if(ticket===gapClickTicket)gapError=error.message;}
+  finally{if(ticket===gapClickTicket)renderDepthChecker();}
 }
 
 function renderDisplay() {

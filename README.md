@@ -296,6 +296,7 @@ Use `git revert` for a committed rollback.
 | [Operations](docs/OPERATIONS.md) | Silent inspection, logs, maintenance, and source validation. |
 | [Computer awareness](docs/COMPUTER_AWARENESS.md) | Inspection tools, boundaries, and voice/terminal examples. |
 | [Daily mission briefing](docs/MISSION_BRIEFING.md) | Local briefing format, preview, and console behavior. |
+| [Room presence](docs/PRESENCE.md) | Anonymous stays and headcount from person boxes, thresholds, limits, and privacy. |
 | [Mission board](docs/MISSION_BOARD.md) | GitHub project board voice command, ranking, board page, and sign-in setup. |
 | [Iron Man: Skyfall](docs/IRON_MAN.md) | Film controls, choreography, timing, and private audio setup. |
 | [Website onboarding](docs/ONBOARDING.md) | The training mission map, the access gate, per-browser progress, configuration, and tests. |

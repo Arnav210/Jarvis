@@ -33,6 +33,9 @@ JPEG writes and invokes `sam3_process.py` in the dedicated SAM3 environment. Com
 results are stored under `Masks/runs/`, with `Masks/latest` identifying the newest run.
 `object_monitor/object_monitor/object_monitor.py` compares observations with local state.
 
+`presence.py` is a pure-Python module that matches person boxes across captures to estimate
+stays and headcount. Nothing calls it yet. See `PRESENCE.md`.
+
 Optional `depth_service.py` and `measure_photo.py` use Depth Anything 3. The depth
 service stores a metric depth map per processed capture; the archive inspector can
 combine two saved masks with that map to estimate their visible 3D surface gap.

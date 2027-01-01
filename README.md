@@ -37,6 +37,7 @@ are provisioned separately.
 | Computer awareness | Answers bounded questions about local storage, memory, load, and service state through read-only inspection tools. | Computer inspection module and local AI planner |
 | Spotify | Controls the Spotify Connect receiver and displays playback state. | Spotify controller, go-librespot, read-only telemetry |
 | Daily mission briefing | Reads a manually prepared local class plan and displays its mission, tasks, assignments, and success condition. | Briefing command and console panels |
+| Class schedule | Answers "what are we doing today?" from the OCS class calendar, for today, tomorrow or a weekday, and for one course when asked. | Class schedule module, OCS Spring API |
 | Mission board | Reads the GitHub project board, ranks open items by priority and status, speaks the top three, and opens a board page with short Jarvis comments. | Mission board module, GitHub CLI, Jarvis-Web `/board` |
 | Camera and recording | Provides a shared camera feed, photo capture, previews, and requested Captain's Log recordings. | Camera feed, recording package, FFmpeg |
 | Optional vision | Processes captured photos with SAM3; includes separate object-monitoring, depth-estimation, measurement, and gesture components. | SAM3, Depth Anything 3, MediaPipe |
@@ -136,6 +137,7 @@ voice command. Examples documented by the project include:
 | Request | Behavior |
 | --- | --- |
 | "Mission briefing" | Reads the local class plan and keeps it visible in the console. |
+| "What are we doing today?" or "What is CSA doing tomorrow?" | Reads that day from the OCS class calendar. |
 | "What is on the board today?" | Speaks the top priorities from the GitHub project board and opens the board page. |
 | "How much free disk space do we have?" | Reports storage information through bounded inspection tools. |
 | "How much memory is available?" | Reports available memory. |
@@ -162,6 +164,9 @@ work before command shortcuts are installed:
 
 # Validate and preview the private mission briefing without speech.
 "$HOME/Jarvis/bin/jarvis-briefing" --preview
+
+# Print the answer to a class schedule question without speech.
+"$HOME/Jarvis/bin/jarvis-schedule" "What is CSA doing tomorrow?"
 
 # Render one animation frame without playback or opening a viewer.
 "$HOME/Jarvis/bin/jarvis-ironman" --frame 31 --width 144 --height 48
@@ -298,6 +303,7 @@ Use `git revert` for a committed rollback.
 | [Daily mission briefing](docs/MISSION_BRIEFING.md) | Local briefing format, preview, and console behavior. |
 | [Mission board](docs/MISSION_BOARD.md) | GitHub project board voice command, ranking, board page, and sign-in setup. |
 | [Iron Man: Skyfall](docs/IRON_MAN.md) | Film controls, choreography, timing, and private audio setup. |
+| [Class schedule](docs/CLASS_SCHEDULE.md) | The OCS calendar voice command, key setup, and what is never read out. |
 | [Website onboarding](docs/ONBOARDING.md) | The training mission map, the access gate, per-browser progress, configuration, and tests. |
 | [Repository policy](docs/REPOSITORY.md) | Tracked source, excluded private data, and publication review. |
 | [Readiness report](docs/READINESS.md) | Recorded verification and remaining setup limits. |

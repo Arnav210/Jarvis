@@ -150,6 +150,7 @@ __pycache__/
 
 # Local mission briefing source assets; actual briefings remain private in data/.
 !/bin/jarvis-briefing
+!/bin/jarvis-schedule
 !/config/mission-briefing.txt.example
 
 # Standalone ASCII film command.

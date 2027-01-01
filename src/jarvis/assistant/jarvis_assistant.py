@@ -30,6 +30,7 @@ from jarvis.assistant.room_info import intent as room_info_intent
 from jarvis.assistant.vision_answers import route as vision_reply, room_answer as room_info_answer
 from jarvis.assistant.mission_briefing import is_briefing_request, present as present_briefing
 from jarvis.assistant.mission_board import is_board_request, present as present_board
+from jarvis.assistant.class_schedule import question as schedule_question, answer as schedule_answer
 from jarvis.ui.jarvis_ironman import is_request as is_ironman_request, run_show as run_ironman_show
 from jarvis.ui.jarvis_birthday import is_request as is_birthday_request, present as present_birthday, disable as disable_birthday
 
@@ -415,6 +416,9 @@ def _route(transcript: str) -> None:
         present_briefing(speak, status_emit)
     elif is_board_request(text):
         present_board(speak, status_emit)
+    elif (schedule_request := schedule_question(text)) is not None:
+        status_emit("action", "Reading the class calendar.")
+        speak(schedule_answer(schedule_request))
     elif re.fullmatch(r'(?:hey )?(?:jarvis )?(?:disable|deactivate) (?:the )?birthday protocol',text):
         disable_birthday()
         speak('Birthday protocol disabled.',remember=False)
